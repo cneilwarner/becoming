@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f7f5f1;
+  --panel: #ffffff;
+  --ink: #2b2925;
+  --muted: #77726a;
+  --line: #e6e1d8;
+  --accent: #3f6f6a;
+  --accent-soft: #e3eeec;
+  --warn: #b5642d;
+  --warn-soft: #fbeee3;
+  --danger: #a8423a;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a18;
+    --panel: #252421;
+    --ink: #ece8e1;
+    --muted: #a39d93;
+    --line: #3a3833;
+    --accent: #7fb3ab;
+    --accent-soft: #2b3a37;
+    --warn: #e09a63;
+    --warn-soft: #3b2e23;
+    --danger: #e0786f;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.card {
+  @apply rounded-xl border border-line bg-panel;
+}
+.btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent disabled:opacity-50;
+}
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50;
+}
+.input {
+  @apply w-full rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink outline-none focus:border-accent;
+}
+.label {
+  @apply mb-1 block text-xs font-medium uppercase tracking-wide text-muted;
+}
+.h1 {
+  @apply text-2xl font-semibold tracking-tight;
+}
+.h2 {
+  @apply text-sm font-semibold uppercase tracking-wide text-muted;
+}
