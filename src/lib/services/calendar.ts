@@ -1,0 +1,103 @@
+// Read-only calendar access. v1 ships a deterministic stub; a Google Calendar
+// provider can implement the same interface later (OAuth, read-only scope).
+
+import { weekday, minutesOf } from "../dates";
+
+export type CalendarSource = "personal" | "work";
+
+export interface CalendarEvent {
+  id: string;
+  calendar: CalendarSource;
+  title: string;
+  day: string; // YYYY-MM-DD
+  start: string; // HH:MM
+  end: string; // HH:MM
+}
+
+export interface CalendarProvider {
+  readonly name: string;
+  listEvents(days: string[]): Promise<CalendarEvent[]>;
+}
+
+/** Calendar labels shown in the UI. Real calendar IDs live in env vars, never in code. */
+export const CALENDAR_LABEL: Record<CalendarSource, string> = {
+  personal: "Personal",
+  work: "Origin Social",
+};
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+type Template = { title: string; start: string; end: string; calendar: CalendarSource };
+
+const WEEKLY: Record<number, Template[]> = {
+  1: [
+    { title: "Weekly planning", start: "09:00", end: "10:00", calendar: "work" },
+    { title: "Product review", start: "14:00", end: "15:30", calendar: "work" },
+  ],
+  2: [
+    { title: "Design sync", start: "10:00", end: "11:00", calendar: "work" },
+    { title: "Customer interviews", start: "13:00", end: "15:00", calendar: "work" },
+    { title: "Investor prep", start: "16:00", end: "17:00", calendar: "work" },
+  ],
+  3: [
+    { title: "1:1 with CEO", start: "11:00", end: "11:30", calendar: "work" },
+    { title: "Identity House shift", start: "18:30", end: "20:30", calendar: "personal" },
+  ],
+  4: [
+    { title: "All-hands", start: "09:30", end: "10:30", calendar: "work" },
+    { title: "Eng/product roadmap", start: "11:00", end: "12:30", calendar: "work" },
+    { title: "Partner call", start: "14:00", end: "15:00", calendar: "work" },
+    { title: "Hiring loop", start: "15:30", end: "17:00", calendar: "work" },
+  ],
+  5: [{ title: "Demo day", start: "15:00", end: "16:00", calendar: "work" }],
+  6: [],
+  0: [],
+};
+
+const OCCASIONAL: Template[] = [
+  { title: "Dinner with friends", start: "19:00", end: "21:00", calendar: "personal" },
+  { title: "Doctor appointment", start: "08:30", end: "09:30", calendar: "personal" },
+  { title: "Coffee chat", start: "12:30", end: "13:15", calendar: "work" },
+  { title: "Writing group", start: "10:00", end: "12:00", calendar: "personal" },
+];
+
+export class StubCalendarProvider implements CalendarProvider {
+  readonly name = "Sample calendar (stub)";
+
+  async listEvents(days: string[]): Promise<CalendarEvent[]> {
+    const out: CalendarEvent[] = [];
+    for (const day of days) {
+      const wd = weekday(day);
+      const daily: Template[] =
+        wd >= 1 && wd <= 5
+          ? [{ title: "Standup", start: "09:30", end: "09:45", calendar: "work" }]
+          : [];
+      const templates = [...daily, ...WEEKLY[wd]];
+      const h = hash(day);
+      // Roughly a third of days get one extra event, picked deterministically.
+      if (h % 3 === 0) {
+        const extra = OCCASIONAL[h % OCCASIONAL.length];
+        const isWeekend = wd === 0 || wd === 6;
+        if (!(extra.calendar === "work" && isWeekend)) templates.push(extra);
+      }
+      templates.forEach((t, i) => out.push({ id: `stub-${day}-${i}`, day, ...t }));
+    }
+    return out;
+  }
+}
+
+export function eventHours(e: CalendarEvent): number {
+  return (minutesOf(e.end) - minutesOf(e.start)) / 60;
+}
+
+export function getCalendarProvider(): CalendarProvider {
+  // Later: if (process.env.CALENDAR_PROVIDER === "google") return new GoogleCalendarProvider(...)
+  return new StubCalendarProvider();
+}
