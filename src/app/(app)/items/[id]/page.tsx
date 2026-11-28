@@ -1,0 +1,29 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { ItemForm } from "@/components/ItemForm";
+import { DeleteItemButton } from "@/components/DeleteItemButton";
+import { fmtShort } from "@/lib/dates";
+
+export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [item, areas, goals] = await Promise.all([
+    prisma.item.findUnique({ where: { id } }),
+    prisma.area.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.goal.findMany({ orderBy: { sortOrder: "asc" } }),
+  ]);
+  if (!item) notFound();
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <header className="flex items-end justify-between">
+        <div>
+          <div className="text-sm text-muted">
+            Item · from {item.source} · added {fmtShort(item.createdAt.toISOString().slice(0, 10))}
+          </div>
+          <h1 className="h1">{item.title}</h1>
+        </div>
+        <DeleteItemButton id={item.id} />
+      </header>
+      <ItemForm item={item} areas={areas} goals={goals} back="/week" />
+    </div>
+  );
+}
