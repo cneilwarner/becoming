@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Dates that are "calendar days" (deadlines, scheduled days, check-ins) are stored
+// as "YYYY-MM-DD" strings in the app timezone, which avoids timezone drift.
+
+model Area {
+  id         String    @id @default(cuid())
+  slug       String    @unique
+  name       String
+  color      String
+  sortOrder  Int       @default(0)
+  isWork     Boolean   @default(false) // day-job area: belongs inside work hours
+  temporary  Boolean   @default(false)
+  deadline   String?
+  archivedAt DateTime?
+  items      Item[]
+  routines   Routine[]
+}
+
+model Goal {
+  id         String      @id @default(cuid())
+  title      String
+  short      String // tag used in quick-add, e.g. "novel"
+  sortOrder  Int         @default(0)
+  items      Item[]
+  milestones Milestone[]
+}
+
+model Milestone {
+  id      String    @id @default(cuid())
+  goalId  String
+  goal    Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title   String
+  quarter String // e.g. "2026-Q4"
+  doneAt  DateTime?
+}
+
+model Item {
+  id           String    @id @default(cuid())
+  title        String
+  notes        String?
+  areaId       String
+  area         Area      @relation(fields: [areaId], references: [id])
+  deadline     String?
+  size         String    @default("M") // S | M | L
+  horizon      String    @default("later") // week | month | quarter | later
+  scheduledDay String?
+  source       String    @default("manual") // manual | granola | syllabus
+  sourceRef    String? // id of the meeting / syllabus line, for de-duplication
+  goalId       String?
+  goal         Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  status       String    @default("inbox") // inbox | active | done | dismissed
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  completedAt  DateTime?
+
+  @@index([status])
+  @@index([scheduledDay])
+}
+
+model Routine {
+  id           String            @id @default(cuid())
+  name         String
+  kind         String // anchor | quota
+  areaId       String?
+  area         Area?             @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  // anchors
+  startTime    String? // "HH:MM"
+  days         Int[]             @default([0, 1, 2, 3, 4, 5, 6]) // 0 = Sunday
+  // quotas
+  timesPerWeek Int?
+  durationMin  Int               @default(30)
+  active       Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  logs         RoutineLog[]
+  placements   QuotaPlacement[]
+}
+
+// Anchors are assumed kept. A log row only exists when the user marks one missed
+// (or explicitly kept), so nothing has to be recorded on a normal day.
+model RoutineLog {
+  id        String  @id @default(cuid())
+  routineId String
+  routine   Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  day       String
+  status    String // kept | missed
+
+  @@unique([routineId, day])
+}
+
+// A weekly quota session placed on a specific day of a week.
+model QuotaPlacement {
+  id        String  @id @default(cuid())
+  routineId String
+  routine   Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  weekStart String // Monday of the week
+  day       String
+  status    String  @default("planned") // planned | kept | missed
+
+  @@index([weekStart])
+}
+
+model EnergyCheckin {
+  id        String   @id @default(cuid())
+  day       String   @unique
+  level     String // low | okay | high
+  createdAt DateTime @default(now())
+}
+
+model Settings {
+  id                Int     @id @default(1)
+  workStart         String  @default("08:00")
+  workEnd           String  @default("18:00")
+  workDays          Int[]   @default([1, 2, 3, 4, 5])
+  sundayPrepStart   String  @default("15:00")
+  sundayPrepEnd     String  @default("16:00")
+  hardStop          String  @default("21:00")
+  windDownEnd       String  @default("22:00")
+  pointsS           Int     @default(1)
+  pointsM           Int     @default(2)
+  pointsL           Int     @default(4)
+  weekdayBudget     Int     @default(6)
+  weekendBudget     Int     @default(8)
+  meetingHoursPerPt Float   @default(1.5) // each N hours of calendar blocks removes one point
+  heavyMeetingHours Float   @default(4) // a day with this many meeting hours counts as meeting-heavy
+  lowEnergyFactor   Float   @default(0.6)
+  neglectDays       Int     @default(21)
+  calendarProvider  String  @default("stub")
+  notesProvider     String  @default("stub")
+}
