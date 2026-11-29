@@ -36,13 +36,23 @@ const Body = z.object({
     .max(100),
 });
 
-function authorized(req: Request): boolean {
-  const token = process.env.INGEST_TOKEN;
-  if (!token || token.length < 24) return false;
-  const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+/** "ok", or why the request was refused. Never reveals the token itself. */
+function checkAuth(req: Request): "ok" | "no_header" | "mismatch" {
+  const token = (process.env.INGEST_TOKEN ?? "").trim();
+  const raw = req.headers.get("authorization");
+  if (!raw || !raw.trim()) return "no_header";
+  const given = raw.trim().replace(/^(Bearer\s+)+/i, "").trim();
+  if (token.length < 24) return "mismatch";
   const a = Buffer.from(given);
   const b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return a.length === b.length && timingSafeEqual(a, b) ? "ok" : "mismatch";
+}
+
+function unauthorized(req: Request): Response | null {
+  const r = checkAuth(req);
+  if (r === "ok") return null;
+  const hint = r === "no_header" ? "no Authorization header arrived" : "Authorization header does not match INGEST_TOKEN";
+  return Response.json({ error: "unauthorized", reason: r, hint }, { status: 401 });
 }
 
 function slugify(s: string): string {
@@ -52,7 +62,8 @@ function slugify(s: string): string {
 /** Meeting ids already imported in the last N days (default 30), so a sync can skip them. */
 export async function GET(req: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
-  if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const denied = unauthorized(req);
+  if (denied) return denied;
   const days = Math.min(365, Math.max(1, Number(new URL(req.url).searchParams.get("days")) || 30));
   const rows = await prisma.item.findMany({
     where: { source: "granola", sourceRef: { startsWith: "granola:" }, createdAt: { gte: new Date(Date.now() - days * 86400000) } },
@@ -64,7 +75,8 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
-  if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const denied = unauthorized(req);
+  if (denied) return denied;
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "bad request", issues: parsed.error.issues }, { status: 400 });
