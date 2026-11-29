@@ -287,14 +287,15 @@ export async function placeQuota(routineId: string, day: string) {
 
 export async function moveQuota(id: string, day: string | null) {
   await requireOwner();
-  if (!day) await prisma.quotaPlacement.delete({ where: { id } });
-  else await prisma.quotaPlacement.update({ where: { id }, data: { day, weekStart: weekStart(day) } });
+  // *Many so a double click (the second call finds nothing) is harmless instead of a crash.
+  if (!day) await prisma.quotaPlacement.deleteMany({ where: { id } });
+  else await prisma.quotaPlacement.updateMany({ where: { id }, data: { day, weekStart: weekStart(day) } });
   refresh();
 }
 
 export async function setQuotaStatus(id: string, status: "planned" | "kept" | "missed") {
   await requireOwner();
-  await prisma.quotaPlacement.update({ where: { id }, data: { status } });
+  await prisma.quotaPlacement.updateMany({ where: { id }, data: { status } });
   refresh();
 }
 
