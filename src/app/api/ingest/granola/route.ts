@@ -140,11 +140,13 @@ const Patch = z.object({
   find: z.string().min(3).max(100),
   replace: z.string().max(100).optional(),
   deadline: Day.optional(),
+  dismiss: z.literal(true).optional(),
 });
 
 /**
  * Bulk fix across open items whose title contains `find` (case-insensitive, literal text):
- * {"find":" with Kassy","replace":""} edits titles; {"find":"Read Fazio","deadline":"2026-12-04"} sets the due date.
+ * {"find":" with Kassy","replace":""} edits titles; {"find":"Read Fazio","deadline":"2026-12-04"} sets the due date;
+ * {"find":"...","dismiss":true} drops the matching items.
  */
 export async function PATCH(req: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
@@ -152,13 +154,14 @@ export async function PATCH(req: Request) {
   if (denied) return denied;
   const parsed = Patch.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "bad request" }, { status: 400 });
-  const { find, replace, deadline } = parsed.data;
+  const { find, replace, deadline, dismiss } = parsed.data;
   const pattern = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
   const items = await prisma.item.findMany({ where: { status: { in: ["inbox", "active"] }, title: { contains: find.trim(), mode: "insensitive" } } });
   const today = todayStr();
   const changed: string[] = [];
   for (const it of items) {
-    const data: { title?: string; deadline?: string; horizon?: string } = {};
+    const data: { title?: string; deadline?: string; horizon?: string; status?: string } = {};
+    if (dismiss) data.status = "dismissed";
     if (replace !== undefined) {
       const title = it.title.replace(pattern, replace).replace(/\s{2,}/g, " ").trim();
       if (title && title !== it.title) data.title = title;
