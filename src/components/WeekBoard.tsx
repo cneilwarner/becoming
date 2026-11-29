@@ -161,13 +161,12 @@ export function WeekBoard({
     <section className={`grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] ${pending ? "cursor-progress" : ""}`}>
       <div className="space-y-6 lg:sticky lg:top-4">
         <div {...dropProps("pool", null)} className={`card card-tint p-4 transition ${over === "pool" ? "ring-2 ring-accent" : ""}`}>
-          <div className="mb-1 flex items-baseline justify-between gap-2">
-            <h2 className="h2">To place</h2>
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="h2">Triage</h2>
             <Link href="/items/new" className="text-xs text-accent hover:underline">
               + New item
             </Link>
           </div>
-          <p className="mb-3 text-xs text-muted">Drag onto a day, or let the planner spread them out.</p>
           {thisWeek.length > 0 && (
             <button
               disabled={pending}
