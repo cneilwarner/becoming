@@ -36,19 +36,18 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((toUTC(to).getTime() - toUTC(from).getTime()) / 86400000);
 }
 
-/** Monday of the week containing `day`. */
+/** Sunday of the week containing `day`. Weeks run Sunday to Saturday. */
 export function weekStart(day: string): string {
-  const wd = weekday(day);
-  return addDays(day, wd === 0 ? -6 : 1 - wd);
+  return addDays(day, -weekday(day));
 }
 
-export function weekDays(monday: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+export function weekDays(start: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
-/** The week the Sunday review plans: next week on Sundays, otherwise this week. */
+/** The week the Sunday review plans: the week that starts on (or contains) today. */
 export function planningWeekStart(today: string): string {
-  return weekday(today) === 0 ? addDays(today, 1) : weekStart(today);
+  return weekStart(today);
 }
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

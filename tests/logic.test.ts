@@ -103,8 +103,9 @@ describe("syllabus extraction", () => {
 });
 
 describe("weeks", () => {
-  it("plans next week on Sundays", () => {
-    expect(weekStart(TODAY)).toBe("2026-11-23");
-    expect(planningWeekStart("2026-11-29")).toBe("2026-11-30");
+  it("starts weeks on Sunday and plans the week that starts today on Sundays", () => {
+    expect(weekStart(TODAY)).toBe("2026-11-22");
+    expect(planningWeekStart("2026-11-29")).toBe("2026-11-29");
+    expect(planningWeekStart("2026-12-05")).toBe("2026-11-29");
   });
 });
