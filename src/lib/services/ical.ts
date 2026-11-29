@@ -8,6 +8,8 @@ import type { CalendarEvent, CalendarProvider, CalendarSource } from "./calendar
 const FEEDS: { calendar: CalendarSource; env: string }[] = [
   { calendar: "personal", env: "CALENDAR_ICS_PERSONAL" },
   { calendar: "work", env: "CALENDAR_ICS_WORK" },
+  // Extra personal calendars (e.g. a Pilates sub-calendar), so the existing variables never need editing.
+  { calendar: "personal", env: "CALENDAR_ICS_EXTRA" },
 ];
 
 /** An env var may hold several links (one per calendar), separated by spaces, commas or new lines. */
