@@ -3,7 +3,7 @@
 /** A to-do that assigns a reading: a syllabus line or anything titled "Read ...". */
 export function isReadingTask(i: { title: string; sourceRef?: string | null }): boolean {
   if (/^\s*(read|re-read|reread|skim)\b/i.test(i.title)) return true;
-  return !!i.sourceRef && /:syllabus-/i.test(i.sourceRef) && /\b(reading|chapter|ch\.|article|paper)\b/i.test(i.title);
+  return !!i.sourceRef && /:syllabus-/i.test(i.sourceRef) && /\b(reading|chapter|ch\.|article)\b/i.test(i.title);
 }
 
 /** The course or meeting a syllabus item came from, taken from its "From meeting: X (date)" note. */
