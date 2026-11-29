@@ -14,8 +14,28 @@ function blobToken(): string | undefined {
   return k ? process.env[k] : undefined;
 }
 
+/** Newer (private) stores authenticate with Vercel OIDC plus the store's id instead of a token. */
+function blobStoreId(): string | undefined {
+  if (process.env.BLOB_STORE_ID) return process.env.BLOB_STORE_ID;
+  const k = Object.keys(process.env).find((n) => n.endsWith("_STORE_ID") && (n.includes("BLOB") || /^store_/i.test(process.env[n] ?? "")));
+  return k ? process.env[k] : undefined;
+}
+
+/** Credentials for every Blob call: a read-write token if there is one, otherwise OIDC with the store id. */
+function auth(): { token?: string; storeId?: string } {
+  const token = blobToken();
+  if (token) return { token };
+  const storeId = blobStoreId();
+  return storeId ? { storeId } : {};
+}
+
+/** Names (never values) of Blob-related env vars, to diagnose a store that isn't picked up. */
+export function blobEnvNames(): string[] {
+  return Object.keys(process.env).filter((n) => /BLOB|STORE_ID|READ_WRITE_TOKEN|OIDC/.test(n)).sort();
+}
+
 export function blobConfigured(): boolean {
-  return !!blobToken();
+  return !!blobToken() || !!blobStoreId();
 }
 
 export function partPath(key: string, part: number): string {
@@ -25,7 +45,7 @@ export function partPath(key: string, part: number): string {
 export async function savePart(key: string, part: number, bytes: ArrayBuffer): Promise<string> {
   const r = await put(partPath(key, part), Buffer.from(bytes), {
     access: "private",
-    token: blobToken(),
+    ...auth(),
     contentType: "application/pdf",
     addRandomSuffix: true,
   });
@@ -33,13 +53,13 @@ export async function savePart(key: string, part: number, bytes: ArrayBuffer): P
 }
 
 export async function deleteParts(pathnames: string[]): Promise<void> {
-  if (pathnames.length) await del(pathnames, { token: blobToken() }).catch(() => {});
+  if (pathnames.length) await del(pathnames, auth()).catch(() => {});
 }
 
 /** The PDF as one stream, part after part. Null if any part is missing. */
 export async function openPdf(pathnames: string[]): Promise<ReadableStream<Uint8Array> | null> {
   if (!pathnames.length) return null;
-  const first = await get(pathnames[0], { access: "private", token: blobToken() });
+  const first = await get(pathnames[0], { access: "private", ...auth() });
   if (!first || first.statusCode !== 200) return null;
   if (pathnames.length === 1) return first.stream;
   const rest = pathnames.slice(1);
@@ -48,7 +68,7 @@ export async function openPdf(pathnames: string[]): Promise<ReadableStream<Uint8
       try {
         await pipe(first.stream, controller);
         for (const p of rest) {
-          const r = await get(p, { access: "private", token: blobToken() });
+          const r = await get(p, { access: "private", ...auth() });
           if (!r || r.statusCode !== 200) throw new Error(`missing part ${p}`);
           await pipe(r.stream, controller);
         }

@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ingestDenied } from "@/lib/ingestAuth";
-import { blobConfigured, deleteParts } from "@/lib/services/readingFiles";
+import { blobConfigured, blobEnvNames, deleteParts } from "@/lib/services/readingFiles";
 import { courseFromNotes, isReadingTask } from "@/lib/readings";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +60,7 @@ export async function GET(req: Request) {
   });
   return Response.json({
     blobConfigured: blobConfigured(),
+    ...(!blobConfigured() && { blobEnv: blobEnvNames() }),
     tasks: items
       .filter((i) => isReadingTask(i) || byItem.has(i.id))
       .map((i) => ({
