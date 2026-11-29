@@ -110,7 +110,7 @@ export async function scheduleItem(id: string, day: string | null) {
   await requireOwner();
   const item = await prisma.item.findUniqueOrThrow({ where: { id } });
   const horizon = day ? promotedHorizon(item.horizon as Horizon, day, todayStr()) : item.horizon;
-  await prisma.item.update({ where: { id }, data: { scheduledDay: day, horizon } });
+  await prisma.item.update({ where: { id }, data: { scheduledDay: day, horizon, rolledFrom: null } });
   refresh();
 }
 
