@@ -67,7 +67,17 @@ export class StubNotesProvider implements MeetingNotesProvider {
   }
 }
 
+class SyncedNotesProvider implements MeetingNotesProvider {
+  // Real Granola to-dos arrive through /api/ingest/granola (pushed by the daily sync).
+  readonly name = "Granola, synced each morning";
+  async listRecentMeetings(): Promise<MeetingNote[]> {
+    return [];
+  }
+}
+
 export function getNotesProvider(): MeetingNotesProvider {
+  // Never import sample meetings into the live database.
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") return new SyncedNotesProvider();
   return new StubNotesProvider();
 }
 

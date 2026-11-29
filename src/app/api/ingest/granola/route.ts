@@ -1,0 +1,97 @@
+// Receives meeting to-dos pushed by the daily Claude sync (Granola -> Triage).
+// Protected by a shared secret: Authorization: Bearer <INGEST_TOKEN>.
+
+import { timingSafeEqual } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { todayStr } from "@/lib/dates";
+import { horizonForDeadline } from "@/lib/horizon";
+import { guessSize } from "@/lib/services/notes";
+
+export const dynamic = "force-dynamic";
+
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Body = z.object({
+  meetings: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(200),
+        title: z.string().min(1).max(300),
+        date: Day,
+        area: z.string().max(100).optional(),
+        url: z.string().url().max(500).optional(),
+        items: z
+          .array(
+            z.object({
+              title: z.string().min(1).max(300),
+              deadline: Day.nullish(),
+              size: z.enum(["S", "M", "L"]).nullish(),
+              note: z.string().max(2000).nullish(),
+            }),
+          )
+          .max(50),
+      }),
+    )
+    .max(100),
+});
+
+function authorized(req: Request): boolean {
+  const token = process.env.INGEST_TOKEN;
+  if (!token || token.length < 24) return false;
+  const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const a = Buffer.from(given);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function slugify(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+}
+
+export async function POST(req: Request) {
+  if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
+  if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "bad request", issues: parsed.error.issues }, { status: 400 });
+
+  const areas = await prisma.area.findMany({ where: { archivedAt: null } });
+  const fallback = areas.find((a) => a.slug === "life") ?? areas[0];
+  if (!fallback) return Response.json({ error: "no areas configured" }, { status: 500 });
+  const today = todayStr();
+
+  let created = 0;
+  let skipped = 0;
+  for (const m of parsed.data.meetings) {
+    const area = areas.find((a) => a.slug === m.area) ?? fallback;
+    for (const it of m.items) {
+      const sourceRef = `granola:${m.id}:${slugify(it.title)}`;
+      const exists = await prisma.item.findFirst({ where: { source: "granola", sourceRef } });
+      if (exists) {
+        skipped++;
+        continue;
+      }
+      const deadline = it.deadline ?? null;
+      const notes = [`From meeting: ${m.title} (${m.date})`, it.note ?? null, m.url ?? null].filter(Boolean).join("\n");
+      await prisma.item.create({
+        data: {
+          title: it.title,
+          size: it.size ?? guessSize(it.title),
+          areaId: area.id,
+          deadline,
+          horizon: deadline ? horizonForDeadline(deadline, today) : "month",
+          source: "granola",
+          sourceRef,
+          notes,
+          status: "inbox",
+        },
+      });
+      created++;
+    }
+  }
+  if (created) {
+    revalidatePath("/", "layout");
+  }
+  return Response.json({ created, skipped });
+}
