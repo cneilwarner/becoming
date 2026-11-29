@@ -14,3 +14,10 @@ export async function keepAllInArea(areaId: string) {
   await prisma.item.updateMany({ where: { status: "inbox", areaId }, data: { status: "active" } });
   revalidatePath("/", "layout");
 }
+
+/** Drop every inbox item in one area (e.g. a bad import). */
+export async function dropAllInArea(areaId: string) {
+  await requireOwner();
+  await prisma.item.updateMany({ where: { status: "inbox", areaId }, data: { status: "dismissed" } });
+  revalidatePath("/", "layout");
+}

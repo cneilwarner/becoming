@@ -3,7 +3,7 @@ import { todayStr } from "@/lib/dates";
 import { getNotesProvider } from "@/lib/services/notes";
 import { getSyllabusExtractor, SAMPLE_SYLLABUS } from "@/lib/services/syllabus";
 import { TriageCard } from "@/components/TriageCard";
-import { GranolaImport, PasteNotes, SyllabusUpload, AcceptAll } from "@/components/CaptureForms";
+import { GranolaImport, PasteNotes, SyllabusUpload, AcceptAll, DropAll } from "@/components/CaptureForms";
 import { Empty } from "@/components/bits";
 import { areaGoalIds } from "@/lib/areaGoals";
 
@@ -44,7 +44,8 @@ export default async function InboxPage() {
                   <h2 className="text-sm font-semibold">{area.name}</h2>
                   <span className="text-sm text-muted">{rows.length}</span>
                   {rows.length > 1 && (
-                    <span className="ml-auto">
+                    <span className="ml-auto flex gap-1">
+                      <DropAll areaId={area.id} label="Drop all" />
                       <AcceptAll areaId={area.id} label={`Keep all ${rows.length}`} />
                     </span>
                   )}
