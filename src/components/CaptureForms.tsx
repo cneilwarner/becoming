@@ -8,7 +8,7 @@ export function AcceptAll() {
   const [pending, start] = useTransition();
   return (
     <button className="btn" disabled={pending} onClick={() => start(() => acceptAllInbox())}>
-      Accept all as they are
+      Keep all
     </button>
   );
 }

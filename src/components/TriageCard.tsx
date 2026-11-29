@@ -1,81 +1,91 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { saveItem, setItemStatus } from "@/app/actions";
-import { HORIZONS, HORIZON_LABEL } from "@/lib/horizon";
+import { fmtShort } from "@/lib/dates";
 import { SourceTag } from "./bits";
 
+const NEXT_SIZE: Record<string, string> = { S: "M", M: "L", L: "S" };
+
+/**
+ * One line per incoming item: everything is pre-filled from the source, so the
+ * usual action is a single tap on Keep or Drop. Tags are tapped only to correct them.
+ * Horizon is worked out from the due date when the item is kept.
+ */
 export function TriageCard({
   item,
   areas,
-  goals,
 }: {
   item: { id: string; title: string; notes: string | null; size: string; deadline: string | null; horizon: string; areaId: string; goalId: string | null; source: string };
-  areas: { id: string; name: string }[];
-  goals: { id: string; title: string }[];
+  areas: { id: string; name: string; goalId?: string }[];
 }) {
   const [pending, start] = useTransition();
+  const [size, setSize] = useState(item.size);
+  const [deadline, setDeadline] = useState(item.deadline ?? "");
+  const [editingDate, setEditingDate] = useState(false);
+  const [areaId, setAreaId] = useState(item.areaId);
+  // Origin Social and Columbia items get their area's goal. Moving an item to another area swaps the goal too.
+  const areaGoal = areas.find((a) => a.id === areaId)?.goalId;
+  const goalId = (areaId === item.areaId ? (item.goalId ?? areaGoal) : areaGoal) ?? "";
+  const context = (item.notes ?? "").split("\n")[0].replace(/^From meeting:\s*/, "");
+  const chip = "rounded-full border border-line bg-bg px-2.5 py-0.5 text-xs hover:border-accent";
+
   return (
-    <form
-      action={(fd) => start(() => saveItem(fd))}
-      className={`card space-y-3 p-4 ${pending ? "opacity-50" : ""}`}
-    >
+    <form action={(fd) => start(() => saveItem(fd))} className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 ${pending ? "opacity-40" : ""}`}>
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="status" value="active" />
       <input type="hidden" name="notes" value={item.notes ?? ""} />
-      <div className="flex items-center gap-2">
-        <input name="title" defaultValue={item.title} className="input font-medium" aria-label="Title" />
+      <input type="hidden" name="goalId" value={goalId} />
+      <input type="hidden" name="size" value={size} />
+      <input type="hidden" name="deadline" value={deadline} />
+      {/* With a due date the horizon is recomputed on save; without one, keep the source's guess. */}
+      {!deadline && <input type="hidden" name="horizon" value={item.horizon} />}
+
+      <div className="min-w-0 flex-1 basis-72">
+        <input
+          name="title"
+          defaultValue={item.title}
+          aria-label="Title"
+          className="w-full rounded bg-transparent px-1 py-0.5 font-medium outline-none focus:bg-bg"
+        />
+        {context && (
+          <div className="truncate px-1 text-xs text-muted" title={item.notes ?? ""}>
+            {context}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
         <SourceTag source={item.source} />
+        <select name="areaId" value={areaId} onChange={(e) => setAreaId(e.target.value)} aria-label="Area" className={`${chip} cursor-pointer appearance-none`}>
+          {areas.map((a) => (
+            <option key={a.id} value={a.id}>{a.name}</option>
+          ))}
+        </select>
+        <button type="button" className={`${chip} w-8 font-medium`} title="Size: tap to change" onClick={() => setSize(NEXT_SIZE[size] ?? "M")}>
+          {size}
+        </button>
+        {editingDate ? (
+          <input
+            type="date"
+            autoFocus
+            value={deadline}
+            onChange={(e) => setDeadline(e.target.value)}
+            onBlur={() => setEditingDate(false)}
+            aria-label="Due date"
+            className={chip}
+          />
+        ) : (
+          <button type="button" className={`${chip} ${deadline ? "" : "text-muted"}`} onClick={() => setEditingDate(true)}>
+            {deadline ? `due ${fmtShort(deadline)}` : "+ date"}
+          </button>
+        )}
       </div>
-      {item.notes && <p className="text-xs text-muted">{item.notes}</p>}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <label>
-          <span className="label">Area</span>
-          <select name="areaId" defaultValue={item.areaId} className="input">
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="label">Size</span>
-          <select name="size" defaultValue={item.size} className="input">
-            <option>S</option>
-            <option>M</option>
-            <option>L</option>
-          </select>
-        </label>
-        <label>
-          <span className="label">Deadline</span>
-          <input type="date" name="deadline" defaultValue={item.deadline ?? ""} className="input" />
-        </label>
-        <label>
-          <span className="label">Horizon</span>
-          <select name="horizon" defaultValue={item.horizon} className="input">
-            {HORIZONS.map((h) => (
-              <option key={h} value={h}>{HORIZON_LABEL[h]}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="label">Goal</span>
-          <select name="goalId" defaultValue={item.goalId ?? ""} className="input">
-            <option value="">None</option>
-            {goals.map((g) => (
-              <option key={g.id} value={g.id}>{g.title.slice(0, 40)}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="flex gap-2">
-        <button className="btn-primary" disabled={pending}>Accept</button>
-        <button
-          type="button"
-          className="btn"
-          disabled={pending}
-          onClick={() => start(() => setItemStatus(item.id, "dismissed"))}
-        >
-          Dismiss
+
+      <div className="ml-auto flex gap-1.5">
+        <button className="btn-primary px-3 py-1 text-sm" disabled={pending}>Keep</button>
+        <button type="button" className="btn px-3 py-1 text-sm" disabled={pending} onClick={() => start(() => setItemStatus(item.id, "dismissed"))}>
+          Drop
         </button>
       </div>
     </form>

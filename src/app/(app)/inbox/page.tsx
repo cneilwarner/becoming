@@ -5,13 +5,15 @@ import { getSyllabusExtractor, SAMPLE_SYLLABUS } from "@/lib/services/syllabus";
 import { TriageCard } from "@/components/TriageCard";
 import { GranolaImport, PasteNotes, SyllabusUpload, AcceptAll } from "@/components/CaptureForms";
 import { Empty } from "@/components/bits";
+import { areaGoalIds } from "@/lib/areaGoals";
 
 export default async function InboxPage() {
   const [items, areas, goals] = await Promise.all([
     prisma.item.findMany({ where: { status: "inbox" }, include: { area: true }, orderBy: [{ createdAt: "desc" }] }),
     prisma.area.findMany({ where: { archivedAt: null }, orderBy: { sortOrder: "asc" } }),
-    prisma.goal.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.goal.findMany({ select: { id: true, short: true } }),
   ]);
+  const areaGoal = areaGoalIds(areas, goals);
   const today = todayStr();
   const [y, m] = today.split("-").map(Number);
   // Fall semester runs into December, so only roll to next year at the very end of the year.
@@ -30,24 +32,25 @@ export default async function InboxPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <section className="space-y-3">
           {items.length ? (
-            items.map((i) => (
-              <TriageCard
-                key={i.id}
-                item={{
-                  id: i.id,
-                  title: i.title,
-                  notes: i.notes,
-                  size: i.size,
-                  deadline: i.deadline,
-                  horizon: i.horizon,
-                  areaId: i.areaId,
-                  goalId: i.goalId,
-                  source: i.source,
-                }}
-                areas={areas.map((a) => ({ id: a.id, name: a.name }))}
-                goals={goals.map((g) => ({ id: g.id, title: g.title }))}
-              />
-            ))
+            <div className="card divide-y divide-line">
+              {items.map((i) => (
+                <TriageCard
+                  key={i.id}
+                  item={{
+                    id: i.id,
+                    title: i.title,
+                    notes: i.notes,
+                    size: i.size,
+                    deadline: i.deadline,
+                    horizon: i.horizon,
+                    areaId: i.areaId,
+                    goalId: i.goalId,
+                    source: i.source,
+                  }}
+                  areas={areas.map((a) => ({ id: a.id, name: a.name, goalId: areaGoal[a.id] }))}
+                />
+              ))}
+            </div>
           ) : (
             <Empty>Nothing waiting. New meeting action items and syllabus deadlines land here.</Empty>
           )}
