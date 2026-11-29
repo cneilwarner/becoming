@@ -39,6 +39,46 @@ export async function autoPlaceWeek(monday: string): Promise<{ id: string; day: 
   return placed;
 }
 
+/**
+ * Re-spreads the unfinished items already placed on the days left this week (today
+ * onward), using the same rules as auto-place. Items with no due date stay put, since
+ * a pinned undated item (like helping a friend move) is usually tied to that day.
+ * Returns each moved item's previous day so the board can undo it.
+ */
+export async function rebalanceWeek(monday: string): Promise<{ id: string; from: string }[]> {
+  await requireOwner();
+  const today = todayStr();
+  const [settings, days] = await Promise.all([getSettings(), buildWeek(monday, today)]);
+  const open = days.filter((d) => d.day >= today);
+  const items = byStartBy(open.flatMap((d) => d.items.filter((i) => i.status === "active" && !!i.deadline)));
+  if (!items.length) return [];
+  const pts = (i: (typeof items)[number]) => sizePoints(i.size as Size, settings);
+  const placeDays = open.map((d) => {
+    const freed = items.filter((i) => i.scheduledDay === d.day).reduce((n, i) => n + pts(i), 0);
+    return { day: d.day, remaining: d.capacity.budget - d.capacity.used + freed, workDay: settings.workDays.includes(weekday(d.day)) };
+  });
+  const placed = autoPlace(
+    items.map((i) => ({ id: i.id, points: pts(i), deadline: i.deadline, isWork: i.area.isWork, startBy: i.size === "L" ? startBy(i) : null })),
+    placeDays,
+  );
+  const moved: { id: string; from: string }[] = [];
+  for (const p of placed) {
+    const it = items.find((i) => i.id === p.id)!;
+    if (it.scheduledDay === p.day) continue;
+    await prisma.item.update({ where: { id: p.id }, data: { scheduledDay: p.day } });
+    moved.push({ id: p.id, from: it.scheduledDay! });
+  }
+  if (moved.length) revalidatePath("/", "layout");
+  return moved;
+}
+
+/** Undo a rebalance: put each item back on the day it was on. */
+export async function restoreDays(moves: { id: string; from: string }[]) {
+  await requireOwner();
+  for (const m of moves) await prisma.item.updateMany({ where: { id: m.id, status: "active" }, data: { scheduledDay: m.from } });
+  revalidatePath("/", "layout");
+}
+
 /** Undo an auto-place: send those items back to "To place". */
 export async function unplaceItems(ids: string[]) {
   await requireOwner();

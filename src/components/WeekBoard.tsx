@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { moveQuota, placeQuota, scheduleItem, setItemStatus } from "@/app/actions";
-import { autoPlaceWeek, unplaceItems } from "@/app/planActions";
+import { autoPlaceWeek, rebalanceWeek, restoreDays, unplaceItems } from "@/app/planActions";
 import { dowShort, fmtShort, fmtTime } from "@/lib/dates";
 import type { Warning } from "@/lib/capacity";
 
@@ -128,7 +128,8 @@ export function WeekBoard({
 }) {
   const [over, setOver] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [lastPlaced, setLastPlaced] = useState<string[] | null>(null);
+  // The last auto-place or rebalance, so it can be undone.
+  const [undo, setUndo] = useState<{ msg: string; run?: () => Promise<unknown> } | null>(null);
   const dayKeys = days.map((d) => d.day);
   const lastDay = dayKeys[dayKeys.length - 1];
   // Due, overdue or due to start by the end of this week: these need a day now.
@@ -170,24 +171,29 @@ export function WeekBoard({
           {thisWeek.length > 0 && (
             <button
               disabled={pending}
-              onClick={() => start(async () => setLastPlaced((await autoPlaceWeek(dayKeys[0])).map((p) => p.id)))}
+              onClick={() =>
+                start(async () => {
+                  const ids = (await autoPlaceWeek(dayKeys[0])).map((p) => p.id);
+                  setUndo({ msg: `Placed ${ids.length}. Move any you like.`, run: () => unplaceItems(ids) });
+                })
+              }
               className="btn btn-primary mb-3 w-full justify-center"
             >
               Auto-place {thisWeek.length} for this week
             </button>
           )}
-          {lastPlaced && (
+          {undo && (
             <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm">
-              <span>Placed {lastPlaced.length}. Move any you like.</span>
+              <span>{undo.msg}</span>
               <button
                 disabled={pending}
                 onClick={() => start(async () => {
-                  await unplaceItems(lastPlaced);
-                  setLastPlaced(null);
+                  await undo.run?.();
+                  setUndo(null);
                 })}
                 className="font-medium text-accent hover:underline"
               >
-                Undo
+                {undo.run ? "Undo" : "OK"}
               </button>
             </div>
           )}
@@ -240,6 +246,25 @@ export function WeekBoard({
       </div>
 
       <div className="card divide-y divide-line">
+        {days.some((d) => !d.isPast && d.items.some((i) => i.status !== "done")) && (
+          <div className="flex justify-end px-4 py-2">
+            <button
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const moves = await rebalanceWeek(dayKeys[0]);
+                  setUndo({
+                    msg: moves.length ? `Rebalanced: moved ${moves.length}.` : "Already balanced. Nothing moved.",
+                    run: moves.length ? () => restoreDays(moves) : undefined,
+                  });
+                })
+              }
+              className="btn text-sm"
+            >
+              Rebalance week
+            </button>
+          </div>
+        )}
         {days.map((d) => {
           const full = d.used > d.budget;
           return (
