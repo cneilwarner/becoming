@@ -52,7 +52,7 @@ function setDrag(e: React.DragEvent, d: Drag) {
  * One task: a card tinted with its area's color so tasks are what the eye lands on,
  * with one line under the title for the area and the single date that matters.
  */
-function ItemChip({ item, days, today, inPool }: { item: BoardItem; days: string[]; today: string; inPool?: boolean }) {
+function ItemChip({ item, today, inPool }: { item: BoardItem; today: string; inPool?: boolean }) {
   const [pending, start] = useTransition();
   const done = item.status === "done";
   const overdue = !done && !!item.deadline && item.deadline < today;
@@ -64,7 +64,7 @@ function ItemChip({ item, days, today, inPool }: { item: BoardItem; days: string
     <div
       draggable={!done}
       onDragStart={(e) => setDrag(e, { kind: "item", id: item.id })}
-      className={`group rounded-lg px-3 py-2 ${done ? "opacity-50" : "cursor-grab active:cursor-grabbing"} ${pending ? "opacity-40" : ""}`}
+      className={`rounded-lg px-3 py-2 ${done ? "opacity-50" : "cursor-grab active:cursor-grabbing"} ${pending ? "opacity-40" : ""}`}
       style={{ background: `color-mix(in srgb, ${item.area.color} 30%, transparent)` }}
     >
       <div className="flex items-start gap-2">
@@ -94,20 +94,6 @@ function ItemChip({ item, days, today, inPool }: { item: BoardItem; days: string
                 </span>
               )
             )}
-            {/* Keyboard / touch fallback for drag and drop; shown on hover or focus. */}
-            <select
-              aria-label={`Move ${item.title}`}
-              className="ml-auto hidden rounded bg-transparent text-xs text-muted focus:inline-block group-hover:inline-block"
-              value={item.scheduledDay && days.includes(item.scheduledDay) ? item.scheduledDay : ""}
-              onChange={(e) => start(() => scheduleItem(item.id, e.target.value || null))}
-            >
-              <option value="">Not placed</option>
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {dowShort(d)} {fmtShort(d)}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
       </div>
@@ -214,7 +200,7 @@ export function WeekBoard({
                     </h3>
                     <div className="space-y-1.5">
                       {g.rows.map((i) => (
-                        <ItemChip key={i.id} item={i} days={dayKeys} today={today} inPool />
+                        <ItemChip key={i.id} item={i} today={today} inPool />
                       ))}
                     </div>
                   </div>
@@ -301,7 +287,7 @@ export function WeekBoard({
 
               <div className="space-y-1.5">
                 {d.items.map((i) => (
-                  <ItemChip key={i.id} item={i} days={dayKeys} today={today} />
+                  <ItemChip key={i.id} item={i} today={today} />
                 ))}
                 {d.quotas.map((q) => (
                   <div
