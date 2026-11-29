@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { fmtShort, todayStr } from "@/lib/dates";
-import { byline } from "@/lib/readings";
+import { byline, isRead } from "@/lib/readings";
 import { ReadingDoneButton } from "@/components/ReadingDoneButton";
 
 /**
@@ -16,7 +16,7 @@ export default async function ReadingPage({ params }: { params: Promise<{ id: st
   const today = todayStr();
   const by = byline(r);
   const pdf = r.pdfReady ? `/api/readings/${r.id}/pdf` : null;
-  const done = r.item?.status === "done";
+  const done = isRead(r);
   const due = r.item?.deadline;
   const dueText = done ? null : due ? (due < today ? `Was due ${fmtShort(due)}` : due === today ? "Due today" : `Due ${fmtShort(due)}`) : null;
 
@@ -31,16 +31,14 @@ export default async function ReadingPage({ params }: { params: Promise<{ id: st
           <h1 className="font-serif text-[1.85rem] leading-[1.15] font-medium tracking-tight">{r.title}</h1>
           {by && <div className="text-[15px] text-ink/80">{by}</div>}
           <div className="text-sm text-muted">
-            {[r.course, r.pages ? `${r.pages} pages` : null].filter(Boolean).join(" · ")}
+            {[r.journal, r.course, r.pages ? `${r.pages} pages` : null].filter(Boolean).join(" · ")}
           </div>
         </header>
 
-        {(dueText || r.item) && (
-          <div className="flex flex-wrap items-center gap-3">
-            {r.item && <ReadingDoneButton itemId={r.item.id} done={done} />}
+        <div className="flex flex-wrap items-center gap-3">
+            <ReadingDoneButton readingId={r.id} read={done} />
             {dueText && <span className={`text-sm ${due && due <= today ? "font-medium text-warn" : "text-muted"}`}>{dueText}</span>}
-          </div>
-        )}
+        </div>
 
         {r.starTheme && (
           <div className="card card-focus rounded-xl p-5">

@@ -37,3 +37,23 @@ export function shortTitle(title: string): string {
   const i = title.indexOf(": ");
   return i > 12 ? title.slice(0, i) : title;
 }
+
+/** Read if marked read in the library, or if its reading task is done. */
+export function isRead(r: { readAt: Date | null; item?: { status: string } | null }): boolean {
+  return !!r.readAt || r.item?.status === "done";
+}
+
+const JOURNAL_SHORT: Record<string, string> = {
+  "Journal of Personality and Social Psychology": "JPSP",
+  "Journal of Experimental Social Psychology": "JESP",
+  "Personality and Social Psychology Bulletin": "PSPB",
+  "Proceedings of the National Academy of Sciences": "PNAS",
+  "Journal of Experimental Psychology: General": "JEP: General",
+  "Current Directions in Psychological Science": "Current Directions",
+  "Social Psychological and Personality Science": "SPPS",
+};
+
+/** The short name psychologists use for long journal titles (JPSP, PNAS...). */
+export function journalShort(journal: string | null): string | null {
+  return journal ? (JOURNAL_SHORT[journal] ?? journal) : null;
+}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { fmtShort, todayStr } from "@/lib/dates";
-import { cite, shortTitle } from "@/lib/readings";
+import { cite, isRead, journalShort, shortTitle } from "@/lib/readings";
 
 type Row = Awaited<ReturnType<typeof load>>[number];
 
@@ -9,7 +9,7 @@ function load() {
   return prisma.reading.findMany({ include: { item: { select: { deadline: true, status: true } } } });
 }
 
-const isDone = (r: Row) => r.item?.status === "done";
+const isDone = (r: Row) => isRead(r);
 const sortKey = (r: Row) => `${(r.authors ?? r.title).toLowerCase()} ${r.year ?? ""}`;
 
 function dueLabel(due: string, today: string): string {
@@ -22,7 +22,15 @@ function dueLabel(due: string, today: string): string {
  * One place for the eye to land (the next reading due), then the starred papers as small
  * cards, then the whole library as a quiet, scannable list cited the way class cites them.
  */
-export default async function ReadingsPage() {
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "unread", label: "Unread" },
+  { key: "read", label: "Read" },
+] as const;
+
+export default async function ReadingsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const { show: showParam } = await searchParams;
+  const show = FILTERS.some((f) => f.key === showParam) ? showParam! : "all";
   const today = todayStr();
   const readings = await load();
   const upcoming = readings
@@ -30,11 +38,14 @@ export default async function ReadingsPage() {
     .sort((a, b) => a.item!.deadline!.localeCompare(b.item!.deadline!));
   const [next, ...later] = upcoming;
   const deep = readings.filter((r) => r.starTheme).sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || sortKey(a).localeCompare(sortKey(b)));
-  const all = [...readings].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const all = [...readings]
+    .filter((r) => show === "all" || (show === "read") === isDone(r))
+    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const counts = { all: readings.length, read: readings.filter(isDone).length, unread: readings.filter((r) => !isDone(r)).length };
   const readCount = readings.filter(isDone).length;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
+    <div className="mx-auto max-w-5xl space-y-10">
       <header>
         <div className="text-sm text-muted">Readings</div>
         <h1 className="h1">Library</h1>
@@ -110,33 +121,59 @@ export default async function ReadingsPage() {
         </section>
       )}
 
-      {all.length > 0 && (
+      {readings.length > 0 && (
         <section>
-          <h2 className="h2">All papers</h2>
-          <ul className="mt-2 divide-y divide-line border-y border-line">
-            {all.map((r) => {
-              const due = r.item?.deadline;
-              return (
-                <li key={r.id}>
-                  <Link
-                    href={`/readings/${r.id}`}
-                    className={`grid grid-cols-[1fr_auto] items-baseline gap-x-4 py-2.5 hover:text-accent sm:grid-cols-[13rem_1fr_auto] ${isDone(r) ? "opacity-55" : ""}`}
-                  >
-                    <span className="font-medium">
-                      {cite(r)}
-                      {r.starTheme && <span className="ml-1.5 text-accent" aria-label="Worth a deep read">★</span>}
-                    </span>
-                    <span className="col-span-2 row-start-2 min-w-0 truncate text-sm text-muted sm:col-span-1 sm:row-start-auto">
-                      {shortTitle(r.title)}
-                    </span>
-                    <span className="col-start-2 row-start-1 text-xs text-muted sm:col-start-auto sm:row-start-auto">
-                      {isDone(r) ? "read" : due ? dueLabel(due, today) : ""}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="h2">All papers</h2>
+            <nav className="flex gap-1.5" aria-label="Filter papers">
+              {FILTERS.map((f) => (
+                <Link
+                  key={f.key}
+                  href={f.key === "all" ? "/readings" : `/readings?show=${f.key}`}
+                  scroll={false}
+                  className={`rounded-full px-3 py-1 text-sm transition ${
+                    show === f.key ? "bg-accent text-on-accent" : "border border-line text-muted hover:border-accent hover:text-accent"
+                  }`}
+                >
+                  {f.label} <span className="opacity-70">{counts[f.key]}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+          {all.length === 0 ? (
+            <p className="mt-4 text-sm text-muted">{show === "read" ? "Nothing marked read yet." : "Everything's read."}</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line border-y border-line">
+              {all.map((r) => {
+                const due = r.item?.deadline;
+                const dueText = !isDone(r) && due ? dueLabel(due, today) : null;
+                return (
+                  <li key={r.id}>
+                    <Link
+                      href={`/readings/${r.id}`}
+                      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 py-3 hover:text-accent md:grid-cols-[13.5rem_minmax(0,1fr)_11rem_auto] md:items-baseline"
+                    >
+                      <span className="font-medium">
+                        {cite(r)}
+                        {r.starTheme && (
+                          <span className="ml-1.5 text-accent" aria-label="Worth a deep read">
+                            ★
+                          </span>
+                        )}
+                      </span>
+                      <span className="col-span-2 min-w-0 text-sm text-ink/80 md:col-span-1">{shortTitle(r.title)}</span>
+                      <span className="col-span-2 min-w-0 truncate text-xs text-muted italic md:col-span-1" title={r.journal ?? undefined}>
+                        {journalShort(r.journal) ?? ""}
+                      </span>
+                      <span className="col-start-2 row-start-1 text-right text-xs text-muted md:col-start-auto md:row-start-auto">
+                        {dueText ?? ""}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       )}
     </div>

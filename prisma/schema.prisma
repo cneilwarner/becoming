@@ -89,6 +89,8 @@ model Reading {
   pdfParts   String[] @default([]) // private Vercel Blob pathnames, in order (big PDFs arrive in pieces)
   pdfSize    Int?
   pdfReady   Boolean  @default(false) // all parts arrived
+  journal    String?
+  readAt     DateTime? // marked read in the library (a done reading task also counts as read)
   pages      Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

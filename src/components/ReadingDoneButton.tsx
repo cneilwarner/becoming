@@ -1,19 +1,19 @@
 "use client";
 
 import { useTransition } from "react";
-import { setItemStatus } from "@/app/actions";
+import { setReadingRead } from "@/app/readingActions";
 
-/** Marks the reading's task done (or not), right from the article screen. */
-export function ReadingDoneButton({ itemId, done }: { itemId: string; done: boolean }) {
+/** Marks a paper read (and its reading task done, if it has one), right from the article screen. */
+export function ReadingDoneButton({ readingId, read }: { readingId: string; read: boolean }) {
   const [pending, start] = useTransition();
   return (
     <button
       type="button"
       disabled={pending}
-      onClick={() => start(() => setItemStatus(itemId, done ? "active" : "done"))}
-      className={done ? "btn" : "btn-primary"}
+      onClick={() => start(() => setReadingRead(readingId, !read))}
+      className={read ? "btn" : "btn-primary"}
     >
-      {done ? "✓ Read · undo" : "Mark as read"}
+      {read ? "✓ Read · undo" : "Mark as read"}
     </button>
   );
 }
