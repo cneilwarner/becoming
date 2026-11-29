@@ -32,10 +32,11 @@ export async function TriageSection() {
         </div>
         {groups.length > 1 && <AcceptAll label={`Keep all ${items.length}`} />}
       </div>
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-        {groups.map(({ area, items: rows }) => (
-          <div key={area.id} className="card overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
+      {/* One list, grouped by area, so uneven groups never leave gaps. */}
+      <div className="card overflow-hidden">
+        {groups.map(({ area, items: rows }, gi) => (
+          <div key={area.id} className={gi ? "border-t border-line" : ""}>
+            <div className="flex items-center gap-2 bg-bg/40 px-4 py-2">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: area.color }} />
               <h3 className="text-sm font-semibold">{area.name}</h3>
               <span className="text-sm text-muted">{rows.length}</span>
