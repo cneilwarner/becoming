@@ -10,6 +10,7 @@ async function main() {
     { slug: "columbia", name: "Columbia", color: "#7a6fb0", sortOrder: 1 },
     { slug: "identity-house", name: "Identity House", color: "#c07a9b", sortOrder: 2 },
     { slug: "life", name: "Life", color: "#6a9a6e", sortOrder: 3 },
+    { slug: "shopping", name: "Shopping list", color: "#9a8a6a", sortOrder: 4 },
   ];
   for (const a of areas) {
     await prisma.area.upsert({ where: { slug: a.slug }, update: {}, create: a });
