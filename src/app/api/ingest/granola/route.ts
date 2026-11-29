@@ -135,3 +135,27 @@ export async function DELETE(req: Request) {
   if (r.count) revalidatePath("/", "layout");
   return Response.json({ dismissed: r.count });
 }
+
+const Rename = z.object({ find: z.string().min(3).max(100), replace: z.string().max(100) });
+
+/** Bulk title fix across open items, e.g. {"find":" with Kassy","replace":""}. Case-insensitive, literal text. */
+export async function PATCH(req: Request) {
+  if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
+  const denied = unauthorized(req);
+  if (denied) return denied;
+  const parsed = Rename.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "bad request" }, { status: 400 });
+  const { find, replace } = parsed.data;
+  const pattern = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  const items = await prisma.item.findMany({ where: { status: { in: ["inbox", "active"] }, title: { contains: find.trim(), mode: "insensitive" } } });
+  const changed: string[] = [];
+  for (const it of items) {
+    const title = it.title.replace(pattern, replace).replace(/\s{2,}/g, " ").trim();
+    if (title && title !== it.title) {
+      await prisma.item.update({ where: { id: it.id }, data: { title } });
+      changed.push(title);
+    }
+  }
+  if (changed.length) revalidatePath("/", "layout");
+  return Response.json({ changed });
+}
