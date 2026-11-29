@@ -173,8 +173,11 @@ export function WeekBoard({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const ids = (await autoPlaceWeek(dayKeys[0])).map((p) => p.id);
-                  setUndo({ msg: `Placed ${ids.length}. Move any you like.`, run: () => unplaceItems(ids) });
+                  const { placed, leftOver } = await autoPlaceWeek(dayKeys[0]);
+                  setUndo({
+                    msg: `Placed ${placed.length}.${leftOver ? ` ${leftOver} didn't fit and ${leftOver > 1 ? "stay" : "stays"} here.` : ""}`,
+                    run: placed.length ? () => unplaceItems(placed) : undefined,
+                  });
                 })
               }
               className="btn btn-primary mb-3 w-full justify-center"
@@ -252,9 +255,11 @@ export function WeekBoard({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const moves = await rebalanceWeek(dayKeys[0]);
+                  const { moves, leftOver } = await rebalanceWeek(dayKeys[0]);
                   setUndo({
-                    msg: moves.length ? `Rebalanced: moved ${moves.length}.` : "Already balanced. Nothing moved.",
+                    msg: !moves.length
+                      ? "Already balanced. Nothing moved."
+                      : `Rebalanced.${leftOver ? ` ${leftOver} didn't fit and went back to Triage.` : ""}`,
                     run: moves.length ? () => restoreDays(moves) : undefined,
                   });
                 })
