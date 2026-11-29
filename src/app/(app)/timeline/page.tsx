@@ -52,11 +52,11 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
 
       <div className="overflow-x-auto pb-2">
         <div className="grid min-w-[900px] gap-3" style={{ gridTemplateColumns: `repeat(${months}, minmax(0, 1fr))` }}>
-          {keys.map((k) => {
+          {keys.map((k, idx) => {
             const monthItems = items.filter((i) => i.deadline && monthKey(i.deadline) === k);
             const areaEnds = areas.filter((a) => a.deadline && monthKey(a.deadline) === k);
             return (
-              <div key={k} className="card p-3">
+              <div key={k} className={`card p-3 ${idx === 0 ? "card-focus" : ""}`}>
                 <div className="mb-2 flex items-baseline justify-between">
                   <h2 className="font-semibold">{fmtMonth(k)}</h2>
                   <span className="text-xs text-muted">{monthItems.filter((i) => i.status === "active").length} due</span>

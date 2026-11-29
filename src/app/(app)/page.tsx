@@ -75,7 +75,7 @@ export default async function TodayPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="space-y-6">
-          <div className="card p-5">
+          <div className="card card-focus p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="h2">Today&apos;s items</h2>
               <div className="w-40">
@@ -119,7 +119,7 @@ export default async function TodayPage() {
         </section>
 
         <aside className="space-y-6">
-          <div className="card p-5">
+          <div className="card card-tint p-5">
             <h2 className="h2 mb-1">Day shape</h2>
             <p className="mb-3 text-xs text-muted">
               Anchors count as kept. Tap one only if you skipped it. Hard stop {fmtTime(settings.hardStop)}.

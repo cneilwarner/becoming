@@ -61,6 +61,54 @@ body {
 .card {
   @apply rounded-md border border-line bg-panel;
 }
+/* Contrast cards: a place for the eye to land first.
+   They redefine the palette locally, so everything inside follows. */
+.card-focus,
+.card-tint {
+  color: var(--ink);
+}
+.card-focus {
+  --bg: #141d3b;
+  --panel: #1b2649;
+  --ink: #f2efe8;
+  --muted: #aab1c5;
+  --line: #2f3b66;
+  --accent: #a3b5f6;
+  --accent-soft: #283670;
+  --on-accent: #141d3b;
+  --warn: #e3b07a;
+  --warn-soft: #3a3024;
+  --danger: #f0959a;
+  border-color: transparent;
+}
+.card-tint {
+  --panel: #e7e9f2;
+  --bg: #f2f3f8;
+  --line: #cfd4e6;
+  --accent-soft: #d5dbf2;
+}
+@media (prefers-color-scheme: dark) {
+  .card-focus {
+    --bg: #ddd7ca;
+    --panel: #ebe6db;
+    --ink: #1a2238;
+    --muted: #5b6276;
+    --line: #d2cbbb;
+    --accent: #2a44a8;
+    --accent-soft: #dbdcea;
+    --on-accent: #fbfaf6;
+    --warn: #8f5424;
+    --warn-soft: #efe2d0;
+    --danger: #9a2f3b;
+  }
+  .card-tint {
+    --panel: #1b2445;
+    --bg: #141b35;
+    --line: #2c3760;
+    --accent-soft: #253263;
+  }
+}
+
 .btn {
   @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent hover:text-accent disabled:opacity-50;
 }
