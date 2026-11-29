@@ -3,6 +3,7 @@
 
 import { weekday, minutesOf } from "../dates";
 import { IcsCalendarProvider, icsConfigured } from "./ical";
+import { hideMirroredWorkBlocks } from "./calendarDedupe";
 
 export type CalendarSource = "personal" | "work";
 
@@ -107,8 +108,13 @@ class EmptyCalendarProvider implements CalendarProvider {
   }
 }
 
+/** Wraps a provider so work blocks that mirror a personal event are left out. */
+function withoutMirroredBlocks(p: CalendarProvider): CalendarProvider {
+  return { name: p.name, listEvents: async (days) => hideMirroredWorkBlocks(await p.listEvents(days)) };
+}
+
 export function getCalendarProvider(): CalendarProvider {
-  if (icsConfigured()) return new IcsCalendarProvider();
+  if (icsConfigured()) return withoutMirroredBlocks(new IcsCalendarProvider());
   // Never show sample meetings on the live site.
   if (process.env.VERCEL || process.env.NODE_ENV === "production") return new EmptyCalendarProvider();
   return new StubCalendarProvider();
