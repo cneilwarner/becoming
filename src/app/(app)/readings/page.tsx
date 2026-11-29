@@ -22,21 +22,16 @@ function dueLabel(due: string, today: string): string {
  * One place for the eye to land (the next reading due), then the starred papers as small
  * cards, then the whole library as a quiet, scannable list cited the way class cites them.
  */
-const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "unread", label: "Unread" },
-  { key: "read", label: "Read" },
-] as const;
 const TYPES = [
-  { key: "all", label: "Any" },
+  { key: "all", label: "All" },
   { key: "required", label: "Required" },
   { key: "recommended", label: "Recommended" },
 ] as const;
 
-function filterHref(show: string, type: string): string {
+function filterHref(type: string, unread: boolean): string {
   const q = new URLSearchParams();
-  if (show !== "all") q.set("show", show);
   if (type !== "all") q.set("type", type);
+  if (unread) q.set("unread", "1");
   const qs = q.toString();
   return qs ? `/readings?${qs}` : "/readings";
 }
@@ -55,10 +50,10 @@ function Pill({ href, active, label, count }: { href: string; active: boolean; l
   );
 }
 
-export default async function ReadingsPage({ searchParams }: { searchParams: Promise<{ show?: string; type?: string }> }) {
-  const { show: showParam, type: typeParam } = await searchParams;
-  const show = FILTERS.some((f) => f.key === showParam) ? showParam! : "all";
+export default async function ReadingsPage({ searchParams }: { searchParams: Promise<{ type?: string; unread?: string }> }) {
+  const { type: typeParam, unread: unreadParam } = await searchParams;
   const type = TYPES.some((t) => t.key === typeParam) ? typeParam! : "all";
+  const unreadOnly = unreadParam === "1";
   const today = todayStr();
   const readings = await load();
   const upcoming = readings
@@ -66,12 +61,10 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => a.item!.deadline!.localeCompare(b.item!.deadline!));
   const [next, ...later] = upcoming;
   const deep = readings.filter((r) => r.starTheme).sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || sortKey(a).localeCompare(sortKey(b)));
-  const showOk = (r: Row, sh: string) => sh === "all" || (sh === "read") === isDone(r);
+  const unreadOk = (r: Row) => !unreadOnly || !isDone(r);
   const typeOk = (r: Row, ty: string) => ty === "all" || r.role === ty;
-  const all = readings.filter((r) => showOk(r, show) && typeOk(r, type)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-  // Each pill's count respects the other group's current choice.
-  const showCount = (sh: string) => readings.filter((r) => showOk(r, sh) && typeOk(r, type)).length;
-  const typeCount = (ty: string) => readings.filter((r) => showOk(r, show) && typeOk(r, ty)).length;
+  const all = readings.filter((r) => unreadOk(r) && typeOk(r, type)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const typeCount = (ty: string) => readings.filter((r) => unreadOk(r) && typeOk(r, ty)).length;
   const readCount = readings.filter(isDone).length;
 
   return (
@@ -155,21 +148,28 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h2">All papers</h2>
-            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Filter papers">
+            <nav className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Filter papers">
               <div className="flex gap-1.5">
                 {TYPES.map((t) => (
-                  <Pill key={t.key} href={filterHref(show, t.key)} active={type === t.key} label={t.label} count={typeCount(t.key)} />
+                  <Pill key={t.key} href={filterHref(t.key, unreadOnly)} active={type === t.key} label={t.label} count={typeCount(t.key)} />
                 ))}
               </div>
-              <div className="flex gap-1.5">
-                {FILTERS.map((f) => (
-                  <Pill key={f.key} href={filterHref(f.key, type)} active={show === f.key} label={f.label} count={showCount(f.key)} />
-                ))}
-              </div>
+              <Link
+                href={filterHref(type, !unreadOnly)}
+                scroll={false}
+                role="switch"
+                aria-checked={unreadOnly}
+                className="flex items-center gap-2 text-sm text-muted hover:text-ink"
+              >
+                <span className={`relative h-5 w-9 rounded-full transition ${unreadOnly ? "bg-accent" : "bg-line"}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-panel shadow transition-all ${unreadOnly ? "left-4.5" : "left-0.5"}`} />
+                </span>
+                Unread only
+              </Link>
             </nav>
           </div>
           {all.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">{show === "read" ? "Nothing marked read yet." : show === "unread" ? "Everything's read." : "No papers match."}</p>
+            <p className="mt-4 text-sm text-muted">{unreadOnly ? "Everything here is read." : "No papers match."}</p>
           ) : (
             <ul className="mt-3 divide-y divide-line border-y border-line">
               {all.map((r) => {
@@ -179,7 +179,7 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
                   <li key={r.id}>
                     <Link
                       href={`/readings/${r.id}`}
-                      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 py-3 hover:text-accent md:grid-cols-[13.5rem_minmax(0,1fr)_11rem_auto] md:items-baseline"
+                      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 py-3 hover:text-accent md:grid-cols-[14rem_minmax(0,1fr)_10rem_6.5rem] md:items-baseline"
                     >
                       <span className="font-medium">
                         {cite(r)}
