@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import { meetingDateFromNotes, meetingWeekDeadline } from "../src/lib/meetingDeadline";
+
+describe("meetingWeekDeadline", () => {
+  it("is the Friday of the meeting's week", () => {
+    expect(meetingWeekDeadline("2026-11-24")).toBe("2026-11-27"); // Tue -> Fri
+    expect(meetingWeekDeadline("2026-11-27")).toBe("2026-11-27"); // Fri -> same day
+  });
+  it("is that week's Sunday for a weekend meeting", () => {
+    expect(meetingWeekDeadline("2026-11-28")).toBe("2026-11-29");
+    expect(meetingWeekDeadline("2026-11-29")).toBe("2026-11-29");
+  });
+  it("reads the meeting date from notes", () => {
+    expect(meetingDateFromNotes("From meeting: Weekly Kickoff (2026-11-23)\nhttps://x")).toBe("2026-11-23");
+    expect(meetingDateFromNotes("PSYC syllabus")).toBeNull();
+  });
+});

@@ -9,6 +9,7 @@ import { todayStr } from "@/lib/dates";
 import { horizonForDeadline } from "@/lib/horizon";
 import { guessSize } from "@/lib/services/notes";
 import { areaGoalIds } from "@/lib/areaGoals";
+import { MEETING_DEADLINE_AREAS, meetingDateFromNotes, meetingWeekDeadline } from "@/lib/meetingDeadline";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,8 @@ export async function POST(req: Request) {
         skipped++;
         continue;
       }
-      const deadline = it.deadline ?? null;
+      // Work to-dos without a date are tentatively due the week of the meeting, so they don't drift into "later".
+      const deadline = it.deadline ?? (MEETING_DEADLINE_AREAS.includes(area.slug) ? meetingWeekDeadline(m.date) : null);
       const notes = [`From meeting: ${m.title} (${m.date})`, it.note ?? null, m.url ?? null].filter(Boolean).join("\n");
       await prisma.item.create({
         data: {
@@ -174,6 +176,28 @@ export async function PATCH(req: Request) {
       await prisma.item.update({ where: { id: it.id }, data });
       changed.push(data.title ?? it.title);
     }
+  }
+  if (changed.length) revalidatePath("/", "layout");
+  return Response.json({ changed });
+}
+
+/** One-off: give undated meeting to-dos in work areas the Friday of their meeting's week. PUT ?backfill=meeting-deadlines */
+export async function PUT(req: Request) {
+  if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
+  const denied = unauthorized(req);
+  if (denied) return denied;
+  if (new URL(req.url).searchParams.get("backfill") !== "meeting-deadlines") return Response.json({ error: "unknown backfill" }, { status: 400 });
+  const today = todayStr();
+  const items = await prisma.item.findMany({
+    where: { status: { in: ["inbox", "active"] }, deadline: null, source: "granola", area: { slug: { in: MEETING_DEADLINE_AREAS } } },
+  });
+  const changed: string[] = [];
+  for (const it of items) {
+    const met = meetingDateFromNotes(it.notes);
+    if (!met) continue;
+    const deadline = meetingWeekDeadline(met);
+    await prisma.item.update({ where: { id: it.id }, data: { deadline, horizon: horizonForDeadline(deadline, today) } });
+    changed.push(`${it.title} -> ${deadline}`);
   }
   if (changed.length) revalidatePath("/", "layout");
   return Response.json({ changed });
