@@ -103,7 +103,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
       </header>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="card p-4">
+        <div className="card card-focus p-4">
           <h2 className="h2 mb-2">This week&apos;s load</h2>
           <div className={`text-2xl font-semibold ${totalUsed > totalBudget ? "text-warn" : ""}`}>
             {totalUsed} <span className="text-base font-normal text-muted">/ {totalBudget} pt</span>

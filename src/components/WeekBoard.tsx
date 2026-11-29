@@ -131,7 +131,7 @@ export function WeekBoard({
       <div className="space-y-4">
         <div
           {...dropProps("pool", null)}
-          className={`card p-3 transition ${over === "pool" ? "ring-2 ring-accent" : ""}`}
+          className={`card card-tint p-3 transition ${over === "pool" ? "ring-2 ring-accent" : ""}`}
         >
           <h2 className="h2 mb-1">To place</h2>
           <p className="mb-2 text-xs text-muted">This week, this month, or due within a month. Drag onto a day. Drop back here to unschedule.</p>
@@ -175,7 +175,7 @@ export function WeekBoard({
             key={d.day}
             {...dropProps(d.day, d.day)}
             className={`card flex min-h-[260px] flex-col p-3 transition ${over === d.day ? "ring-2 ring-accent" : ""} ${
-              d.isToday ? "border-accent" : ""
+              d.isToday ? "card-focus" : ""
             } ${d.isPast ? "opacity-70" : ""}`}
           >
             <div className="mb-2 flex items-baseline justify-between">
