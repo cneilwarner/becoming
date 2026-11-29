@@ -10,14 +10,6 @@ async function main() {
     { slug: "columbia", name: "Columbia", color: "#7a6fb0", sortOrder: 1 },
     { slug: "identity-house", name: "Identity House", color: "#c07a9b", sortOrder: 2 },
     { slug: "life", name: "Life", color: "#6a9a6e", sortOrder: 3 },
-    {
-      slug: "startup-shutdown",
-      name: "Startup shutdown",
-      color: "#b8875a",
-      sortOrder: 4,
-      temporary: true,
-      deadline: "2026-12-31",
-    },
   ];
   for (const a of areas) {
     await prisma.area.upsert({ where: { slug: a.slug }, update: {}, create: a });
@@ -98,8 +90,8 @@ async function main() {
         { title: "Final paper: Social cognition seminar", areaId: area["columbia"], size: "L", deadline: "2026-12-11", horizon: "month", status: "active", source: "syllabus", goalId: goal.grad },
         { title: "Reading response 9", areaId: area["columbia"], size: "S", deadline: "2026-12-02", horizon: "week", status: "active", source: "syllabus" },
         { title: "Volunteer training module", areaId: area["identity-house"], size: "M", deadline: "2026-12-09", horizon: "month", status: "active" },
-        { title: "File final state tax return", areaId: area["startup-shutdown"], size: "M", deadline: "2026-12-18", horizon: "month", status: "active" },
-        { title: "Close business bank account", areaId: area["startup-shutdown"], size: "S", deadline: "2026-12-30", horizon: "month", status: "active" },
+        { title: "File final state tax return", areaId: area.life, size: "M", deadline: "2026-12-18", horizon: "month", status: "active" },
+        { title: "Close business bank account", areaId: area.life, size: "S", deadline: "2026-12-30", horizon: "month", status: "active" },
         { title: "Novel: outline chapters 4–6", areaId: area["life"], size: "M", horizon: "month", status: "active", goalId: goal.novel },
         { title: "Research human-AI interaction labs", areaId: area["life"], size: "M", horizon: "quarter", status: "active", goalId: goal.grad },
         { title: "Renew passport", areaId: area["life"], size: "S", deadline: "2027-02-15", horizon: "later", status: "active" },

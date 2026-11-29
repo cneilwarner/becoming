@@ -28,7 +28,7 @@ const AREA_HINTS: [RegExp, string][] = [
   [/\b(columbia|class|seminar|syllabus|lecture|professor|reading response)\b/i, "columbia"],
   [/\b(identity house|ih|intake|peer counsel\w*)\b/i, "identity-house"],
   [/\b(origin|origin social|standup|sprint|roadmap|investor update)\b/i, "origin-social"],
-  [/\b(shutdown|dissolve|dissolution|wind[- ]down|final taxes|cap table)\b/i, "startup-shutdown"],
+  [/\b(shutdown|dissolve|dissolution|wind[- ]down|final taxes|cap table)\b/i, "life"],
 ];
 
 const AREA_TAGS: Record<string, string> = {
@@ -36,7 +36,7 @@ const AREA_TAGS: Record<string, string> = {
   columbia: "columbia", school: "columbia", cu: "columbia",
   ih: "identity-house", identity: "identity-house", identityhouse: "identity-house",
   life: "life", home: "life",
-  shutdown: "startup-shutdown", startup: "startup-shutdown",
+  shutdown: "life", startup: "life",
 };
 
 /** Next occurrence of a weekday, today counts. */
