@@ -9,8 +9,16 @@ const week: PlaceDay[] = [
 ];
 
 describe("autoPlace", () => {
-  it("puts an item on the roomiest day that is not after its due date", () => {
-    expect(autoPlace([{ id: "a", points: 2, deadline: "2026-12-02", isWork: false }], week)).toEqual([{ id: "a", day: "2026-12-01" }]);
+  it("puts an item on the roomiest day before its due date", () => {
+    expect(autoPlace([{ id: "a", points: 2, deadline: "2026-12-05", isWork: false }], week)).toEqual([{ id: "a", day: "2026-12-01" }]);
+  });
+
+  it("never uses the due date when an earlier day is available", () => {
+    expect(autoPlace([{ id: "b", points: 1, deadline: "2026-12-02", isWork: true }], week)[0].day).not.toBe("2026-12-02");
+  });
+
+  it("uses the due date only when it is the first day left", () => {
+    expect(autoPlace([{ id: "c", points: 1, deadline: "2026-11-30", isWork: true }], week)[0].day).toBe("2026-11-30");
   });
 
   it("keeps work items on work days", () => {

@@ -2,7 +2,8 @@
  * Spreads unplaced items across the days of a week. Pure, so it can be tested.
  *
  * Items are taken in priority order (most urgent to start first). Each goes to the
- * day with the most room left, among days that are no later than its due date;
+ * day with the most room left, among days before its due date (so there is a buffer
+ * to finish; the due date itself is used only when no earlier day is left);
  * work items prefer work days. An overdue item goes to the earliest day with room.
  * If nothing has room, it still goes to the least full allowed day, so every item
  * gets a day and the board's "Too full" note shows where to rebalance.
@@ -26,7 +27,8 @@ export function autoPlace(items: PlaceItem[], days: PlaceDay[]): { id: string; d
   const out: { id: string; day: string }[] = [];
   for (const it of items) {
     const overdue = !!it.deadline && it.deadline < days[0].day;
-    let allowed = days.filter((d) => !it.deadline || overdue || d.day <= it.deadline);
+    let allowed = days.filter((d) => !it.deadline || overdue || d.day < it.deadline);
+    if (!allowed.length) allowed = days.filter((d) => d.day <= it.deadline!);
     if (!allowed.length) allowed = days;
     if (it.isWork && allowed.some((d) => d.workDay)) allowed = allowed.filter((d) => d.workDay);
     const fits = allowed.filter((d) => room.get(d.day)! >= it.points);
