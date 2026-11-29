@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { todayStr } from "@/lib/dates";
 import { horizonForDeadline } from "@/lib/horizon";
 import { guessSize } from "@/lib/services/notes";
+import { areaGoalIds } from "@/lib/areaGoals";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,7 @@ export async function POST(req: Request) {
   const fallback = areas.find((a) => a.slug === "life") ?? areas[0];
   if (!fallback) return Response.json({ error: "no areas configured" }, { status: 500 });
   const today = todayStr();
+  const areaGoal = areaGoalIds(areas, await prisma.goal.findMany({ select: { id: true, short: true } }));
 
   let created = 0;
   let skipped = 0;
@@ -104,6 +106,7 @@ export async function POST(req: Request) {
           title: it.title,
           size: it.size ?? guessSize(it.title),
           areaId: area.id,
+          goalId: areaGoal[area.id] ?? null,
           deadline,
           horizon: deadline ? horizonForDeadline(deadline, today) : "month",
           source: "granola",

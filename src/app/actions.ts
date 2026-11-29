@@ -9,6 +9,7 @@ import { parseQuickAdd } from "@/lib/quickadd";
 import { horizonForDeadline, promotedHorizon, type Horizon } from "@/lib/horizon";
 import { extractActionItems, getNotesProvider } from "@/lib/services/notes";
 import { getSyllabusExtractor } from "@/lib/services/syllabus";
+import { areaGoalIds } from "@/lib/areaGoals";
 
 function refresh() {
   revalidatePath("/", "layout");
@@ -51,16 +52,17 @@ export async function quickAdd(text: string) {
   const p = parseQuickAdd(text, today);
   if (!p.title) return { ok: false as const, error: "Nothing to add" };
   const goal = p.goalShort ? await prisma.goal.findFirst({ where: { short: p.goalShort } }) : null;
+  const areaId = await areaIdFor(p.areaSlug);
   // GUESS: quick-add items are already decided by the user, so they skip triage.
   const item = await prisma.item.create({
     data: {
       title: p.title,
       size: p.size,
-      areaId: await areaIdFor(p.areaSlug),
+      areaId,
       scheduledDay: p.scheduledDay,
       deadline: p.deadline,
       horizon: initialHorizon(p.deadline, p.scheduledDay, "month"),
-      goalId: goal?.id ?? null,
+      goalId: goal?.id ?? (await areaGoalMap())[areaId] ?? null,
       source: "manual",
       status: "active",
     },
@@ -239,8 +241,17 @@ export async function importSyllabus(fd: FormData) {
   return { created: found.length, note: fileNote };
 }
 
+/** areaId -> goalId for areas that always serve one goal (Origin Social, Columbia). */
+async function areaGoalMap(): Promise<Record<string, string>> {
+  const [areas, goals] = await Promise.all([prisma.area.findMany(), prisma.goal.findMany({ select: { id: true, short: true } })]);
+  return areaGoalIds(areas, goals);
+}
+
 export async function acceptAllInbox() {
   await requireOwner();
+  for (const [areaId, goalId] of Object.entries(await areaGoalMap())) {
+    await prisma.item.updateMany({ where: { status: "inbox", areaId, goalId: null }, data: { goalId } });
+  }
   await prisma.item.updateMany({ where: { status: "inbox" }, data: { status: "active" } });
   refresh();
 }
