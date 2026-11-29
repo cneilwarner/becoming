@@ -120,6 +120,8 @@ export async function setItemStatus(id: string, status: "active" | "done" | "dis
     where: { id },
     data: { status, completedAt: status === "done" ? new Date() : null },
   });
+  // Dropping a split item drops its unfinished pieces on other days too.
+  if (status === "dismissed") await prisma.item.updateMany({ where: { partOf: id, status: "active" }, data: { status } });
   refresh();
 }
 

@@ -52,3 +52,54 @@ describe("autoPlace", () => {
     expect(r.unplaced).toEqual(["t4"]);
   });
 });
+
+describe("autoPlace splitting large items", () => {
+  const L = (o: Partial<PlaceItem> = {}): PlaceItem => ({ id: "L", points: 4, deadline: "2026-12-11", isWork: false, startBy: "2026-11-27", splittable: true, ...o });
+
+  it("puts what fits on its start day and the rest on the next day with room", () => {
+    // Mon has 2 left, so 2 go there and 2 on Tue, instead of skipping to Tue whole.
+    expect(autoPlace([L()], week).placed).toEqual([
+      { id: "L", day: "2026-11-30", parts: [{ day: "2026-11-30", points: 2 }, { day: "2026-12-01", points: 2 }] },
+    ]);
+  });
+
+  it("doesn't split when the start day has room for all of it", () => {
+    expect(autoPlace([L({ startBy: "2026-12-01" })], week).placed).toEqual([{ id: "L", day: "2026-12-01" }]);
+  });
+
+  it("splits over more than two days when it has to", () => {
+    const thin = week.map((d) => ({ ...d, remaining: 1 }));
+    const r = autoPlace([L({ points: 3 })], thin);
+    expect(r.placed[0].parts?.map((p) => p.points)).toEqual([1, 1, 1]);
+  });
+
+  it("splits an undated large item only when no single day fits it", () => {
+    expect(autoPlace([L({ deadline: null, startBy: null })], week).placed).toEqual([{ id: "L", day: "2026-12-05" }]);
+    const small = week.map((d) => ({ ...d, remaining: 3 }));
+    const r = autoPlace([L({ deadline: null, startBy: null })], small);
+    expect(r.placed[0].parts).toEqual([{ day: "2026-11-30", points: 3 }, { day: "2026-12-01", points: 1 }]);
+  });
+
+  it("keeps pieces before the due date, using the due date only if it must", () => {
+    const r = autoPlace([L({ deadline: "2026-12-02", points: 6 })], week);
+    expect(r.placed[0].parts).toEqual([{ day: "2026-11-30", points: 2 }, { day: "2026-12-01", points: 4 }]);
+    const r2 = autoPlace([L({ deadline: "2026-12-02", points: 9 })], week);
+    expect(r2.placed[0].parts).toEqual([{ day: "2026-11-30", points: 2 }, { day: "2026-12-01", points: 5 }, { day: "2026-12-02", points: 2 }]);
+  });
+
+  it("never overloads a day, and leaves it in Triage when the week can't hold it", () => {
+    const r = autoPlace([L({ deadline: "2026-12-02", points: 11 })], week);
+    expect(r).toEqual({ placed: [], unplaced: ["L"] });
+  });
+
+  it("uses up room so later items see what's left", () => {
+    const r = autoPlace([L(), { id: "m", points: 2, deadline: "2026-12-02", isWork: true }], week);
+    expect(r.placed[1]).toEqual({ id: "m", day: "2026-12-01" }); // Tue: 5 - 2 = 3 left, the roomiest before Wed
+  });
+
+  it("doesn't split items that aren't marked splittable", () => {
+    const r = autoPlace([{ id: "M", points: 6, deadline: null, isWork: false }], week);
+    expect(r.placed[0]).toEqual({ id: "M", day: "2026-12-05" });
+    expect(autoPlace([{ id: "M", points: 9, deadline: null, isWork: false }], week).unplaced).toEqual(["M"]);
+  });
+});

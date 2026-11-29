@@ -50,6 +50,10 @@ model Item {
   area         Area      @relation(fields: [areaId], references: [id])
   deadline     String?
   size         String    @default("M") // S | M | L
+  points       Int? // set when a large item is split across days: this piece's points (else from size)
+  partOf       String? // a split piece: the item it was split from
+  parent       Item?     @relation("ItemParts", fields: [partOf], references: [id], onDelete: Cascade)
+  parts        Item[]    @relation("ItemParts")
   horizon      String    @default("later") // week | month | quarter | later
   scheduledDay String?
   rolledFrom   String? // first day it was pinned to, once it rolls over unfinished
@@ -65,6 +69,7 @@ model Item {
 
   @@index([status])
   @@index([scheduledDay])
+  @@index([partOf])
 }
 
 // An article or chapter in the library. Usually linked to the syllabus reading task that

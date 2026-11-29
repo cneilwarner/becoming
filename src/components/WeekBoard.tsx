@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { moveQuota, placeQuota, scheduleItem, setItemStatus } from "@/app/actions";
-import { autoPlaceWeek, rebalanceWeek, restoreDays, unplaceItems } from "@/app/planActions";
+import { autoPlaceWeek, rebalanceWeek, restorePlan } from "@/app/planActions";
 import { dowShort, fmtShort, fmtTime } from "@/lib/dates";
 import type { Warning } from "@/lib/capacity";
 
@@ -16,6 +16,8 @@ export interface BoardItem {
   scheduledDay: string | null;
   rolledFrom: string | null;
   startBy: string | null;
+  /** Set when a large item is split across days, e.g. "part 1 of 2". */
+  part?: string | null;
   area: { name: string; color: string };
   /** Set when this task assigns a reading in the library. */
   reading?: { id: string; starred: string | null; hasPdf: boolean } | null;
@@ -90,7 +92,7 @@ function ItemChip({ item, today, inPool }: { item: BoardItem; today: string; inP
           </Link>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
             <span className="font-medium text-ink/80">{item.area.name}</span>
-            {item.size === "L" && <span>· large</span>}
+            {item.size === "L" && <span>· large{item.part ? `, ${item.part}` : ""}</span>}
             {item.reading && (
               <Link href={`/readings/${item.reading.id}`} className="font-medium text-accent hover:underline">
                 · {item.reading.hasPdf ? "Open" : "Abstract"}
@@ -171,10 +173,10 @@ export function WeekBoard({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const { placed, leftOver } = await autoPlaceWeek(dayKeys[0]);
+                  const { placed, split, leftOver, undo } = await autoPlaceWeek(dayKeys[0]);
                   setUndo({
-                    msg: `Placed ${placed.length}.${leftOver ? ` ${leftOver} didn't fit and ${leftOver > 1 ? "stay" : "stays"} here.` : ""}`,
-                    run: placed.length ? () => unplaceItems(placed) : undefined,
+                    msg: `Placed ${placed}${split ? `, ${split} split across days` : ""}.${leftOver ? ` ${leftOver} didn't fit and ${leftOver > 1 ? "stay" : "stays"} here.` : ""}`,
+                    run: placed ? () => restorePlan(undo) : undefined,
                   });
                 })
               }
@@ -253,12 +255,12 @@ export function WeekBoard({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const { moves, leftOver } = await rebalanceWeek(dayKeys[0]);
+                  const { changed, leftOver, undo } = await rebalanceWeek(dayKeys[0]);
                   setUndo({
-                    msg: !moves.length
+                    msg: !changed
                       ? "Already balanced. Nothing moved."
                       : `Rebalanced.${leftOver ? ` ${leftOver} didn't fit and went back to Triage.` : ""}`,
-                    run: moves.length ? () => restoreDays(moves) : undefined,
+                    run: changed ? () => restorePlan(undo) : undefined,
                   });
                 })
               }

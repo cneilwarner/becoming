@@ -10,7 +10,7 @@ import { byStartBy, startBy } from "@/lib/startBy";
 
 type ReadingLink = NonNullable<BoardItem["reading"]>;
 
-function toBoardItem(i: ItemWithArea, readings: Map<string, ReadingLink>): BoardItem {
+function toBoardItem(i: ItemWithArea, readings: Map<string, ReadingLink>, parts: Map<string, string>): BoardItem {
   return {
     id: i.id,
     title: i.title,
@@ -20,8 +20,9 @@ function toBoardItem(i: ItemWithArea, readings: Map<string, ReadingLink>): Board
     scheduledDay: i.scheduledDay,
     rolledFrom: i.rolledFrom,
     startBy: startBy(i),
+    part: parts.get(i.id) ?? null,
     area: { name: i.area.name, color: i.area.color },
-    reading: readings.get(i.id) ?? null,
+    reading: readings.get(i.partOf ?? i.id) ?? null,
   };
 }
 
@@ -32,6 +33,24 @@ async function readingLinks(itemIds: string[]): Promise<Map<string, ReadingLink>
     select: { id: true, itemId: true, starTheme: true, pdfReady: true },
   });
   return new Map(rows.map((r) => [r.itemId!, { id: r.id, starred: r.starTheme, hasPdf: r.pdfReady }]));
+}
+
+/** "part 1 of 2" labels for items split across days, numbered in day order. */
+async function partLabels(items: { id: string; partOf: string | null; points: number | null }[]): Promise<Map<string, string>> {
+  const roots = [...new Set(items.filter((i) => i.partOf || i.points !== null).map((i) => i.partOf ?? i.id))];
+  if (!roots.length) return new Map();
+  const rows = await prisma.item.findMany({
+    where: { OR: [{ id: { in: roots } }, { partOf: { in: roots } }], status: { in: ["active", "done"] } },
+    select: { id: true, partOf: true, scheduledDay: true, createdAt: true },
+  });
+  const out = new Map<string, string>();
+  for (const root of roots) {
+    const g = rows
+      .filter((r) => (r.partOf ?? r.id) === root)
+      .sort((a, b) => (a.scheduledDay ?? "9999").localeCompare(b.scheduledDay ?? "9999") || a.createdAt.getTime() - b.createdAt.getTime());
+    if (g.length > 1) g.forEach((r, n) => out.set(r.id, `part ${n + 1} of ${g.length}`));
+  }
+  return out;
 }
 
 export default async function WeekPage({ searchParams }: { searchParams: Promise<{ w?: string }> }) {
@@ -63,12 +82,13 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
     }),
   ]);
 
-  const readings = await readingLinks([...days.flatMap((d) => d.items), ...pool].map((i) => i.id));
+  const shown = [...days.flatMap((d) => d.items), ...pool];
+  const [readings, parts] = await Promise.all([readingLinks(shown.map((i) => i.partOf ?? i.id)), partLabels(shown)]);
   const boardDays: BoardDay[] = days.map((d) => ({
     day: d.day,
     isToday: d.isToday,
     isPast: d.isPast,
-    items: d.items.map((i) => toBoardItem(i, readings)),
+    items: d.items.map((i) => toBoardItem(i, readings, parts)),
     quotas: d.quotas.map((q) => ({ id: q.id, name: q.routine.name, status: q.status })),
     meetingHours: d.meetingHours,
     events: [...d.events]
@@ -189,7 +209,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
 
       <WeekBoard
         days={boardDays}
-        pool={byStartBy(pool).map((i) => toBoardItem(i, readings))}
+        pool={byStartBy(pool).map((i) => toBoardItem(i, readings, parts))}
         today={today}
         quotas={quotas.map((q) => ({
           id: q.id,

@@ -3,7 +3,8 @@ import type { Area, Item, Routine, Settings } from "@prisma/client";
 import { prisma } from "./db";
 import { addDays, todayStr, weekday, weekDays, minutesOf, daysBetween } from "./dates";
 import { promotedHorizon, type Horizon } from "./horizon";
-import { dayCapacity, type DayCapacity, type Energy, type Size, type Warning } from "./capacity";
+import { dayCapacity, sizePoints, type DayCapacity, type Energy, type Size, type Warning } from "./capacity";
+import { mergePiecesOnDay } from "./splitPieces";
 import { getCalendarProvider, eventHours, type CalendarEvent } from "./services/calendar";
 
 export type ItemWithArea = Item & { area: Area };
@@ -31,7 +32,8 @@ export async function getSettings(): Promise<Settings> {
 
 /**
  * Unfinished items pinned to a past day move to today. rolledFrom keeps the
- * first day they were pinned to, so the board can say "from Thu".
+ * first day they were pinned to, so the board can say "from Thu". If that puts two
+ * pieces of a split item on today, they become one card.
  */
 export async function rollOverUnfinished(today = todayStr()) {
   const late = await prisma.item.findMany({
@@ -40,6 +42,10 @@ export async function rollOverUnfinished(today = todayStr()) {
   });
   for (const it of late) {
     await prisma.item.update({ where: { id: it.id }, data: { scheduledDay: today, rolledFrom: it.rolledFrom ?? it.scheduledDay } });
+  }
+  if (late.length) {
+    const s = await getSettings();
+    await mergePiecesOnDay(today, (i) => sizePoints(i.size as Size, s));
   }
 }
 
@@ -133,6 +139,7 @@ export async function buildDays(days: string[], today = todayStr()): Promise<Day
             id: i.id,
             title: i.title,
             size: i.size as Size,
+            points: i.points,
             // Small day-job items fit in the Sunday-afternoon prep block.
             isWork: i.area.isWork && !(wd === 0 && i.size === "S"),
             deadline: i.deadline,

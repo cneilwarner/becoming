@@ -18,6 +18,8 @@ export interface DayItem {
   id: string;
   title: string;
   size: Size;
+  /** Set on a piece of a split item: its own points, instead of its size's. */
+  points?: number | null;
   isWork: boolean;
   deadline: string | null;
 }
@@ -50,6 +52,11 @@ export function sizePoints(size: Size, s: CapacitySettings): number {
   return size === "L" ? s.pointsL : size === "M" ? s.pointsM : s.pointsS;
 }
 
+/** An item's points: its own when it is a piece of a split item, else its size's. */
+export function itemPoints(item: { size: string; points?: number | null }, s: CapacitySettings): number {
+  return item.points ?? sizePoints(item.size as Size, s);
+}
+
 export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCapacity {
   const isWeekend = input.weekday === 0 || input.weekday === 6;
   const baseBudget = isWeekend ? s.weekendBudget : s.weekdayBudget;
@@ -59,7 +66,7 @@ export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCa
   const budget =
     input.energy === "low" ? Math.floor(afterMeetings * s.lowEnergyFactor) : afterMeetings;
   const energyDeduction = afterMeetings - budget;
-  const used = input.items.reduce((sum, i) => sum + sizePoints(i.size, s), 0);
+  const used = input.items.reduce((sum, i) => sum + itemPoints(i, s), 0);
   const heavyMeetings = input.meetingHours >= s.heavyMeetingHours;
 
   const warnings: Warning[] = [];
@@ -115,14 +122,14 @@ export function suggestMoves(
     if (!a.deadline && b.deadline) return -1;
     if (a.deadline && !b.deadline) return 1;
     if (a.deadline && b.deadline) return b.deadline.localeCompare(a.deadline);
-    return sizePoints(b.size, s) - sizePoints(a.size, s);
+    return itemPoints(b, s) - itemPoints(a, s);
   });
   const room = candidates.map((c) => ({ ...c }));
   const out: { item: DayItem; to: string | null }[] = [];
   let freed = 0;
   for (const item of order) {
     if (freed >= overBy) break;
-    const pts = sizePoints(item.size, s);
+    const pts = itemPoints(item, s);
     const target = room.find(
       (c) => c.remaining >= pts && (!item.deadline || c.day <= item.deadline),
     );
