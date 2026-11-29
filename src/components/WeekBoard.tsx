@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { moveQuota, placeQuota, scheduleItem } from "@/app/actions";
-import { dowShort, fmtShort } from "@/lib/dates";
+import { dowShort, fmtShort, fmtTime } from "@/lib/dates";
 import type { Warning } from "@/lib/capacity";
 import { AreaDot, CapacityBar, SizeBadge, SourceTag, Warnings } from "./bits";
 
@@ -26,6 +26,7 @@ export interface BoardDay {
   quotas: { id: string; name: string; status: string }[];
   meetingHours: number;
   eventCount: number;
+  events: { id: string; title: string; start: string; end: string; work: boolean; allDay: boolean }[];
   anchorCount: number;
   energy: string | null;
   used: number;
@@ -189,6 +190,21 @@ export function WeekBoard({
               {d.eventCount ? `${d.meetingHours.toFixed(1)}h meetings · ` : ""}
               {d.anchorCount} anchors
             </div>
+
+            {d.events.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {d.events.map((e) => (
+                  <li
+                    key={e.id}
+                    title={e.allDay ? e.title : `${e.title}, ${fmtTime(e.start)} to ${fmtTime(e.end)}`}
+                    className={`border-l-2 pl-1.5 text-[11px] leading-snug ${e.work ? "border-accent" : "border-muted"}`}
+                  >
+                    <span className="mr-1 tabular-nums text-muted">{e.allDay ? "All day" : fmtTime(e.start)}</span>
+                    <span className="line-clamp-2 break-words">{e.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="mt-2 flex-1 space-y-1.5">
               {d.items.map((i) => (

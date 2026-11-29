@@ -58,6 +58,9 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
     quotas: d.quotas.map((q) => ({ id: q.id, name: q.routine.name, status: q.status })),
     meetingHours: d.meetingHours,
     eventCount: d.events.length,
+    events: [...d.events]
+      .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.localeCompare(b.start))
+      .map((e) => ({ id: e.id, title: e.title, start: e.start, end: e.end, work: e.calendar === "work", allDay: !!e.allDay })),
     anchorCount: d.anchors.length,
     energy: d.energy,
     used: d.capacity.used,
