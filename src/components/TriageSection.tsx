@@ -52,7 +52,6 @@ export async function TriageSection() {
                   key={i.id}
                   item={{ id: i.id, title: i.title, notes: i.notes, size: i.size, deadline: i.deadline, horizon: i.horizon, areaId: i.areaId, goalId: i.goalId }}
                   areas={areaOpts}
-                  color={area.color}
                   today={today}
                 />
               ))}

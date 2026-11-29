@@ -7,7 +7,6 @@ import { ArchiveAreaButton } from "@/components/ArchiveAreaButton";
 import { TriageSection } from "@/components/TriageSection";
 import type { ItemWithArea } from "@/lib/planner";
 import { byStartBy, startBy } from "@/lib/startBy";
-import { CALENDAR_LABEL } from "@/lib/services/calendar";
 
 function toBoardItem(i: ItemWithArea): BoardItem {
   return {
@@ -31,7 +30,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
   const lastMonday = addDays(monday, -7);
   const lastSunday = addDays(monday, -1);
 
-  const [settings, days, pool, quotas, stats, neglected, pattern, doneLastWeek, temps, areas] = await Promise.all([
+  const [settings, days, pool, quotas, stats, neglected, pattern, doneLastWeek, temps] = await Promise.all([
     getSettings(),
     buildWeek(monday, today),
     planningPool(monday),
@@ -50,7 +49,6 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
       where: { temporary: true, archivedAt: null },
       include: { items: { select: { status: true } } },
     }),
-    prisma.area.findMany({ where: { archivedAt: null }, orderBy: { sortOrder: "asc" } }),
   ]);
 
   const boardDays: BoardDay[] = days.map((d) => ({
@@ -180,11 +178,6 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
         days={boardDays}
         pool={byStartBy(pool).map(toBoardItem)}
         today={today}
-        legend={{
-          areas: areas.map((a) => ({ name: a.name, color: a.color })),
-          workCalendar: CALENDAR_LABEL.work,
-          personalCalendar: CALENDAR_LABEL.personal,
-        }}
         quotas={quotas.map((q) => ({
           id: q.id,
           name: q.name,

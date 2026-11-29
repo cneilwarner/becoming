@@ -15,12 +15,10 @@ const NEXT_SIZE: Record<string, string> = { S: "M", M: "L", L: "S" };
 export function TriageCard({
   item,
   areas,
-  color,
   today,
 }: {
   item: { id: string; title: string; notes: string | null; size: string; deadline: string | null; horizon: string; areaId: string; goalId: string | null };
   areas: { id: string; name: string; goalId?: string }[];
-  color: string;
   today: string;
 }) {
   const [pending, start] = useTransition();
@@ -40,8 +38,7 @@ export function TriageCard({
     <form
       action={(fd) => start(() => saveItem(fd))}
       title={item.notes ?? undefined}
-      className={`group flex items-center gap-3 border-l-4 py-2.5 pl-3 pr-2 ${pending ? "opacity-40" : ""}`}
-      style={{ borderLeftColor: color }}
+      className={`group flex items-center gap-3 py-2.5 pl-4 pr-2 ${pending ? "opacity-40" : ""}`}
     >
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="status" value="active" />
