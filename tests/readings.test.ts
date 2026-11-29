@@ -40,3 +40,18 @@ describe("openPdf", () => {
     expect(await openPdf(["zzz"])).toBeNull();
   });
 });
+
+describe("cite and shortTitle", async () => {
+  const { cite, shortTitle } = await import("@/lib/readings");
+  it("cites like in class", () => {
+    expect(cite({ authors: "Wegner, Schneider, Carter & White", year: 1987 })).toBe("Wegner et al., 1987");
+    expect(cite({ authors: "Gross & John", year: 1997 })).toBe("Gross & John, 1997");
+    expect(cite({ authors: "Devine", year: 1989 })).toBe("Devine, 1989");
+    expect(cite({ authors: "Ekman, Friesen et al.", year: 1987 })).toBe("Ekman et al., 1987");
+    expect(cite({ authors: "Nosek et al.", year: 2009 })).toBe("Nosek et al., 2009");
+  });
+  it("drops the subtitle", () => {
+    expect(shortTitle("The chameleon effect: The perception-behavior link")).toBe("The chameleon effect");
+    expect(shortTitle("Mood: a note")).toBe("Mood: a note");
+  });
+});

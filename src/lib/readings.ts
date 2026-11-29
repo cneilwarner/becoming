@@ -17,3 +17,23 @@ export function byline(r: { authors: string | null; year: number | null }): stri
   const parts = [r.authors?.trim() || null, r.year ? String(r.year) : null].filter(Boolean);
   return parts.length ? parts.join(", ") : null;
 }
+
+/** How papers are cited in class: "Wegner et al., 1987", "Gross & John, 1997", "Devine, 1989". */
+export function cite(r: { authors: string | null; year: number | null }): string {
+  const raw = r.authors ?? "";
+  const etal = /\bet al\.?/.test(raw);
+  const names = raw
+    .replace(/\bet al\.?/, "")
+    .split(/,|&| and /)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const who =
+    names.length === 0 ? "Unknown" : etal || names.length > 2 ? `${names[0]} et al.` : names.length === 1 ? names[0] : `${names[0]} & ${names[1]}`;
+  return r.year ? `${who}, ${r.year}` : who;
+}
+
+/** The main title, before any subtitle after a colon. */
+export function shortTitle(title: string): string {
+  const i = title.indexOf(": ");
+  return i > 12 ? title.slice(0, i) : title;
+}
