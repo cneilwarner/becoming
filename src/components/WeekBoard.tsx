@@ -48,8 +48,8 @@ function setDrag(e: React.DragEvent, d: Drag) {
 }
 
 /**
- * One task. Kept deliberately quiet: the title carries the weight, and one line under it
- * says which area it belongs to and the single date that matters.
+ * One task: a card tinted with its area's color so tasks are what the eye lands on,
+ * with one line under the title for the area and the single date that matters.
  */
 function ItemChip({ item, days, today, inPool }: { item: BoardItem; days: string[]; today: string; inPool?: boolean }) {
   const [pending, start] = useTransition();
@@ -63,9 +63,8 @@ function ItemChip({ item, days, today, inPool }: { item: BoardItem; days: string
     <div
       draggable={!done}
       onDragStart={(e) => setDrag(e, { kind: "item", id: item.id })}
-      className={`group rounded-md px-2 py-1.5 hover:bg-bg ${done ? "opacity-50" : "cursor-grab active:cursor-grabbing"} ${
-        pending ? "opacity-40" : ""
-      }`}
+      className={`group rounded-lg px-3 py-2 ${done ? "opacity-50" : "cursor-grab active:cursor-grabbing"} ${pending ? "opacity-40" : ""}`}
+      style={{ background: `color-mix(in srgb, ${item.area.color} 30%, transparent)` }}
     >
       <div className="flex items-start gap-2">
         {item.scheduledDay && !inPool && (
@@ -78,12 +77,11 @@ function ItemChip({ item, days, today, inPool }: { item: BoardItem; days: string
           />
         )}
         <div className="min-w-0 flex-1">
-          <Link href={`/items/${item.id}`} className={`leading-snug hover:underline ${done ? "line-through" : ""}`}>
+          <Link href={`/items/${item.id}`} className={`font-medium leading-snug hover:underline ${done ? "line-through" : ""}`}>
             {item.title}
           </Link>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
-            <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: item.area.color }} />
-            <span>{item.area.name}</span>
+            <span className="font-medium text-ink/80">{item.area.name}</span>
             {item.size === "L" && <span>· large</span>}
             {item.rolledFrom && !done && <span className="text-warn">· carried from {dowShort(item.rolledFrom)}</span>}
             {showStart ? (
@@ -130,6 +128,11 @@ export function WeekBoard({
   const [over, setOver] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const dayKeys = days.map((d) => d.day);
+  const lastDay = dayKeys[dayKeys.length - 1];
+  // Due, overdue or due to start by the end of this week: these need a day now.
+  const urgent = (i: BoardItem) => (!!i.deadline && i.deadline <= lastDay) || (!!i.startBy && i.startBy <= lastDay);
+  const thisWeek = pool.filter(urgent);
+  const later = pool.filter((i) => !urgent(i));
 
   function onDrop(e: React.DragEvent, target: string | null) {
     e.preventDefault();
@@ -162,10 +165,26 @@ export function WeekBoard({
               + New item
             </Link>
           </div>
-          <p className="mb-2 text-xs text-muted">Most urgent to start first. Drag onto a day.</p>
-          <div className="-mx-2 max-h-[60vh] space-y-0.5 overflow-y-auto">
+          <p className="mb-3 text-xs text-muted">Drag onto a day.</p>
+          <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
             {pool.length ? (
-              pool.map((i) => <ItemChip key={i.id} item={i} days={dayKeys} today={today} inPool />)
+              [
+                { label: "Needs a slot this week", rows: thisWeek },
+                { label: "Later", rows: later },
+              ]
+                .filter((g) => g.rows.length)
+                .map((g) => (
+                  <div key={g.label}>
+                    <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                      {g.label} · {g.rows.length}
+                    </h3>
+                    <div className="space-y-1.5">
+                      {g.rows.map((i) => (
+                        <ItemChip key={i.id} item={i} days={dayKeys} today={today} inPool />
+                      ))}
+                    </div>
+                  </div>
+                ))
             ) : (
               <p className="py-4 text-center text-sm text-muted">All placed.</p>
             )}
@@ -202,21 +221,21 @@ export function WeekBoard({
             <div
               key={d.day}
               {...dropProps(d.day, d.day)}
-              className={`grid gap-x-6 gap-y-2 p-4 transition md:grid-cols-[96px_minmax(0,1fr)_minmax(0,1.3fr)] ${
+              className={`grid gap-x-6 gap-y-2 p-4 transition md:grid-cols-[84px_minmax(0,0.8fr)_minmax(0,1.4fr)] ${
                 over === d.day ? "bg-accent-soft" : ""
               } ${d.isToday ? "bg-accent-soft/40" : ""} ${d.isPast ? "opacity-60" : ""}`}
             >
               <div>
-                <div className="font-semibold">{dowShort(d.day)}</div>
-                <div className="text-sm text-muted">{fmtShort(d.day)}</div>
+                <div className="font-serif text-2xl leading-none">{dowShort(d.day)}</div>
+                <div className="mt-1 text-xs text-muted">{fmtShort(d.day)}</div>
                 {full && <div className="mt-1 text-xs font-medium text-warn">Too full</div>}
               </div>
 
-              <ul className="space-y-0.5 text-sm text-muted">
+              <ul className="space-y-0.5 text-xs leading-5 text-muted">
                 {d.events.length ? (
                   d.events.map((e) => (
-                    <li key={e.id} title={e.allDay ? e.title : `${e.title}, ${fmtTime(e.start)} to ${fmtTime(e.end)}`} className="flex gap-3 leading-snug">
-                      <span className="w-14 shrink-0 tabular-nums">{e.allDay ? "All day" : fmtTime(e.start)}</span>
+                    <li key={e.id} title={e.allDay ? e.title : `${e.title}, ${fmtTime(e.start)} to ${fmtTime(e.end)}`} className="flex gap-2">
+                      <span className="w-12 shrink-0 tabular-nums opacity-70">{e.allDay ? "All day" : fmtTime(e.start)}</span>
                       <span className="min-w-0">{e.title}</span>
                     </li>
                   ))
@@ -225,7 +244,7 @@ export function WeekBoard({
                 )}
               </ul>
 
-              <div className="-mx-2 min-h-[28px] space-y-0.5">
+              <div className="space-y-1.5">
                 {d.items.map((i) => (
                   <ItemChip key={i.id} item={i} days={dayKeys} today={today} />
                 ))}
