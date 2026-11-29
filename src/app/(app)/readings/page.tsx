@@ -96,8 +96,12 @@ export default async function ReadingsPage() {
                   href={`/readings/${r.id}`}
                   className={`card card-tint flex h-full flex-col rounded-lg p-4 transition hover:border-accent ${isDone(r) ? "opacity-55" : ""}`}
                 >
-                  <span className="text-xs font-medium text-accent">★ {r.starTheme}</span>
-                  <span className="mt-1.5 font-serif text-lg leading-snug">{shortTitle(r.title)}</span>
+                  <span className="font-serif text-lg leading-snug">
+                    <span className="mr-1.5 text-accent" aria-hidden>
+                      ★
+                    </span>
+                    {shortTitle(r.title)}
+                  </span>
                   <span className="mt-auto pt-2 text-xs text-muted">{isDone(r) ? `${cite(r)} · read` : cite(r)}</span>
                 </Link>
               </li>

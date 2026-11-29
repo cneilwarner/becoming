@@ -44,12 +44,11 @@ export default async function ReadingPage({ params }: { params: Promise<{ id: st
 
         {r.starTheme && (
           <div className="card card-focus rounded-xl p-5">
-            <div className="h2">Worth a deep read</div>
-            <div className="mt-2 font-serif text-xl leading-snug">
+            <div className="font-serif text-xl leading-snug">
               <span className="mr-1.5 text-accent" aria-hidden>
                 ★
               </span>
-              {r.starTheme}
+              Worth a deep read
             </div>
             {r.starReason && <p className="mt-2 text-sm leading-relaxed text-muted">{r.starReason}</p>}
           </div>

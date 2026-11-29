@@ -83,7 +83,7 @@ function ItemChip({ item, today, inPool }: { item: BoardItem; today: string; inP
         )}
         <div className="min-w-0 flex-1">
           {item.reading?.starred && (
-            <span className="mr-1.5 text-accent" title={`Worth a deep read: ${item.reading.starred}`} aria-label="Worth a deep read">
+            <span className="mr-1.5 text-accent" title="Worth a deep read" aria-label="Worth a deep read">
               ★
             </span>
           )}
