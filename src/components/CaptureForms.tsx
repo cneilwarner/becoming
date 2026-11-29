@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { acceptAllInbox, importFromGranola, importPastedNotes, importSyllabus } from "@/app/actions";
+import { keepAllInArea } from "@/app/triageActions";
 
-export function AcceptAll() {
+export function AcceptAll({ areaId, label = "Keep all" }: { areaId?: string; label?: string }) {
   const [pending, start] = useTransition();
   return (
-    <button className="btn" disabled={pending} onClick={() => start(() => acceptAllInbox())}>
-      Keep all
+    <button className={areaId ? "rounded-md px-2 py-0.5 text-xs text-accent hover:bg-accent-soft" : "btn"} disabled={pending} onClick={() => start(() => (areaId ? keepAllInArea(areaId) : acceptAllInbox()))}>
+      {label}
     </button>
   );
 }
