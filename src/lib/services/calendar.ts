@@ -1,7 +1,8 @@
-// Read-only calendar access. v1 ships a deterministic stub; a Google Calendar
-// provider can implement the same interface later (OAuth, read-only scope).
+// Read-only calendar access. Real calendars come from Google's private iCal
+// links (see ical.ts). Local development without those links uses a stub.
 
 import { weekday, minutesOf } from "../dates";
+import { IcsCalendarProvider, icsConfigured } from "./ical";
 
 export type CalendarSource = "personal" | "work";
 
@@ -12,6 +13,7 @@ export interface CalendarEvent {
   day: string; // YYYY-MM-DD
   start: string; // HH:MM
   end: string; // HH:MM
+  allDay?: boolean;
 }
 
 export interface CalendarProvider {
@@ -94,10 +96,20 @@ export class StubCalendarProvider implements CalendarProvider {
 }
 
 export function eventHours(e: CalendarEvent): number {
+  if (e.allDay) return 0;
   return (minutesOf(e.end) - minutesOf(e.start)) / 60;
 }
 
+class EmptyCalendarProvider implements CalendarProvider {
+  readonly name = "Not connected";
+  async listEvents(): Promise<CalendarEvent[]> {
+    return [];
+  }
+}
+
 export function getCalendarProvider(): CalendarProvider {
-  // Later: if (process.env.CALENDAR_PROVIDER === "google") return new GoogleCalendarProvider(...)
+  if (icsConfigured()) return new IcsCalendarProvider();
+  // Never show sample meetings on the live site.
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") return new EmptyCalendarProvider();
   return new StubCalendarProvider();
 }

@@ -38,7 +38,7 @@ export default async function TodayPage() {
         )
       : [];
 
-  type Slot = { key: string; start: string; end?: string; label: string; kind: "anchor" | "event"; sub?: string; routineId?: string };
+  type Slot = { key: string; start: string; end?: string; label: string; kind: "anchor" | "event"; sub?: string; routineId?: string; calendar?: string };
   const slots: Slot[] = [
     ...plan.anchors
       .filter((a) => a.startTime)
@@ -51,15 +51,17 @@ export default async function TodayPage() {
         sub: `${a.durationMin} min`,
         routineId: a.id,
       })),
-    ...plan.events.map((e) => ({
+    ...plan.events.filter((e) => !e.allDay).map((e) => ({
       key: e.id,
       start: e.start,
       end: e.end,
       label: e.title,
       kind: "event" as const,
       sub: CALENDAR_LABEL[e.calendar],
+      calendar: e.calendar,
     })),
   ].sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+  const allDay = plan.events.filter((e) => e.allDay);
 
   return (
     <div className="space-y-6">
@@ -124,6 +126,19 @@ export default async function TodayPage() {
             <p className="mb-3 text-xs text-muted">
               Anchors count as kept. Tap one only if you skipped it. Hard stop {fmtTime(settings.hardStop)}.
             </p>
+            {allDay.length > 0 && (
+              <ul className="mb-3 space-y-1">
+                {allDay.map((e) => (
+                  <li key={e.id} className="flex items-start gap-3 text-sm">
+                    <span className="w-16 shrink-0 pt-0.5 text-xs text-muted">All day</span>
+                    <div className={`min-w-0 flex-1 rounded-md border-l-2 bg-bg px-2 py-1 ${e.calendar === "work" ? "border-accent" : "border-muted"}`}>
+                      <div className="truncate">{e.title}</div>
+                      <div className="text-[11px] text-muted">{CALENDAR_LABEL[e.calendar]}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
             <ol className="space-y-1.5">
               {slots.map((s) => (
                 <li key={s.key} className="flex items-start gap-3 text-sm">
@@ -137,7 +152,7 @@ export default async function TodayPage() {
                       missed={missedToday.some((m) => m.routineId === s.routineId)}
                     />
                   ) : (
-                    <div className="min-w-0 flex-1 rounded-md bg-bg px-2 py-1">
+                    <div className={`min-w-0 flex-1 rounded-md border-l-2 bg-bg px-2 py-1 ${s.calendar === "work" ? "border-accent" : "border-muted"}`}>
                       <div className="truncate">{s.label}</div>
                       <div className="text-[11px] text-muted">
                         {s.sub} · until {fmtTime(s.end!)}

@@ -102,7 +102,8 @@ export async function buildDays(days: string[], today = todayStr()): Promise<Day
   return days.map((day) => {
     const dayItems = items.filter((i) => i.scheduledDay === day);
     const dayEvents = events.filter((e) => e.day === day).sort((a, b) => a.start.localeCompare(b.start));
-    const meetingHours = dayEvents.reduce((sum, e) => sum + eventHours(e), 0);
+    const timedEvents = dayEvents.filter((e) => !e.allDay);
+    const meetingHours = timedEvents.reduce((sum, e) => sum + eventHours(e), 0);
     const energy = (energies.find((e) => e.day === day)?.level as Energy) ?? null;
     const wd = weekday(day);
     const capacity = dayCapacity(
@@ -137,7 +138,7 @@ export async function buildDays(days: string[], today = todayStr()): Promise<Day
       meetingHours,
       energy,
       capacity,
-      warnings: [...capacity.warnings, ...eventWarnings(dayEvents, day, s)],
+      warnings: [...capacity.warnings, ...eventWarnings(timedEvents, day, s)],
     };
   });
 }
