@@ -23,4 +23,4 @@ Once a semester Neil gives Claude all of a course's PDFs. Claude fills in the li
 5. `DELETE /api/ingest/readings?key=<key>` removes a reading and its PDF.
 
 Neil opens a reading from the star / "Open" link on its Week card, or from Readings in the sidebar.
-PDFs are kept in a **private** Vercel Blob store and streamed only to the signed-in owner.
+PDFs are kept in a **private** Vercel Blob store (token: BLOB_READ_WRITE_TOKEN, or any <PREFIX>_READ_WRITE_TOKEN) and streamed only to the signed-in owner. After connecting a store, the app needs a redeploy to see the token.
