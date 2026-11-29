@@ -49,6 +49,19 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 }
 
+/** Meeting ids already imported in the last N days (default 30), so a sync can skip them. */
+export async function GET(req: Request) {
+  if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
+  if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const days = Math.min(365, Math.max(1, Number(new URL(req.url).searchParams.get("days")) || 30));
+  const rows = await prisma.item.findMany({
+    where: { source: "granola", sourceRef: { startsWith: "granola:" }, createdAt: { gte: new Date(Date.now() - days * 86400000) } },
+    select: { sourceRef: true },
+  });
+  const ids = [...new Set(rows.map((r) => r.sourceRef!.split(":")[1]))];
+  return Response.json({ meetingIds: ids });
+}
+
 export async function POST(req: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
   if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
