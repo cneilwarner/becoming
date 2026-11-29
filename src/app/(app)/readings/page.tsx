@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { fmtShort, todayStr } from "@/lib/dates";
-import { cite, isRead, shortTitle } from "@/lib/readings";
+import { cite, isRead, journalShort, shortTitle } from "@/lib/readings";
 
 type Row = Awaited<ReturnType<typeof load>>[number];
 
@@ -151,7 +151,7 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
                   <li key={r.id}>
                     <Link
                       href={`/readings/${r.id}`}
-                      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 py-3 hover:text-accent md:grid-cols-[13.5rem_minmax(0,1fr)_15rem_auto] md:items-baseline"
+                      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 py-3 hover:text-accent md:grid-cols-[13.5rem_minmax(0,1fr)_11rem_auto] md:items-baseline"
                     >
                       <span className="font-medium">
                         {cite(r)}
@@ -162,7 +162,9 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
                         )}
                       </span>
                       <span className="col-span-2 min-w-0 text-sm text-ink/80 md:col-span-1">{shortTitle(r.title)}</span>
-                      <span className="col-span-2 min-w-0 text-xs leading-snug text-muted italic md:col-span-1">{r.journal ?? ""}</span>
+                      <span className="col-span-2 min-w-0 truncate text-xs text-muted italic md:col-span-1" title={r.journal ?? undefined}>
+                        {journalShort(r.journal) ?? ""}
+                      </span>
                       <span className="col-start-2 row-start-1 text-right text-xs text-muted md:col-start-auto md:row-start-auto">
                         {dueText ?? ""}
                       </span>
