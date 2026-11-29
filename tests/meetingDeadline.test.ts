@@ -10,6 +10,10 @@ describe("meetingWeekDeadline", () => {
     expect(meetingWeekDeadline("2026-11-28")).toBe("2026-11-29");
     expect(meetingWeekDeadline("2026-11-29")).toBe("2026-11-29");
   });
+  it("is never before today", () => {
+    expect(meetingWeekDeadline("2026-11-24", "2026-11-29")).toBe("2026-12-04");
+    expect(meetingWeekDeadline("2026-11-24", "2026-11-25")).toBe("2026-11-27");
+  });
   it("reads the meeting date from notes", () => {
     expect(meetingDateFromNotes("From meeting: Weekly Kickoff (2026-11-23)\nhttps://x")).toBe("2026-11-23");
     expect(meetingDateFromNotes("PSYC syllabus")).toBeNull();

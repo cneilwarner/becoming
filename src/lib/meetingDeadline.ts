@@ -5,11 +5,15 @@ export const MEETING_DEADLINE_AREAS = ["origin-social"];
 
 /**
  * Tentative due date for a meeting to-do with no date of its own: the Friday of the
- * meeting's week, or that week's Sunday for a meeting held on the weekend.
+ * meeting's week, or that week's Sunday for a meeting held on the weekend. It is never
+ * in the past: a to-do from an older meeting moves to the next such day from today,
+ * so it lands at the top of the list without showing as overdue.
  */
-export function meetingWeekDeadline(meetingDate: string): string {
+export function meetingWeekDeadline(meetingDate: string, today?: string): string {
   const friday = addDays(weekStart(meetingDate), 4);
-  return meetingDate > friday ? addDays(friday, 2) : friday;
+  let due = meetingDate > friday ? addDays(friday, 2) : friday;
+  while (today && due < today) due = addDays(due, 7);
+  return due;
 }
 
 /** The meeting date stored in an imported item's notes ("From meeting: Title (2026-11-24)"). */

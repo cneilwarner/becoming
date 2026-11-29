@@ -101,7 +101,7 @@ export async function POST(req: Request) {
         continue;
       }
       // Work to-dos without a date are tentatively due the week of the meeting, so they don't drift into "later".
-      const deadline = it.deadline ?? (MEETING_DEADLINE_AREAS.includes(area.slug) ? meetingWeekDeadline(m.date) : null);
+      const deadline = it.deadline ?? (MEETING_DEADLINE_AREAS.includes(area.slug) ? meetingWeekDeadline(m.date, today) : null);
       const notes = [`From meeting: ${m.title} (${m.date})`, it.note ?? null, m.url ?? null].filter(Boolean).join("\n");
       await prisma.item.create({
         data: {
@@ -195,7 +195,7 @@ export async function PUT(req: Request) {
   for (const it of items) {
     const met = meetingDateFromNotes(it.notes);
     if (!met) continue;
-    const deadline = meetingWeekDeadline(met);
+    const deadline = meetingWeekDeadline(met, today);
     await prisma.item.update({ where: { id: it.id }, data: { deadline, horizon: horizonForDeadline(deadline, today) } });
     changed.push(`${it.title} -> ${deadline}`);
   }
