@@ -28,6 +28,7 @@ const Body = z.object({
         year: z.number().int().min(1800).max(2100).nullish(),
         course: z.string().max(200).nullish(),
         journal: z.string().max(200).nullish(),
+        role: z.enum(["required", "recommended"]).nullish(),
         abstract: z.string().max(4000).nullish(),
         // Omit to leave as is; null to clear.
         star: z.object({ theme: z.string().min(1).max(120), reason: z.string().max(400).optional() }).nullish(),
@@ -103,6 +104,7 @@ export async function POST(req: Request) {
       ...(r.year !== undefined && { year: r.year }),
       ...(r.course !== undefined && { course: r.course }),
       ...(r.journal !== undefined && { journal: r.journal }),
+      ...(r.role !== undefined && { role: r.role }),
       ...(r.abstract !== undefined && { abstract: r.abstract }),
       ...(r.pages !== undefined && { pages: r.pages }),
       ...(r.star !== undefined && { starTheme: r.star?.theme ?? null, starReason: r.star?.reason ?? null }),

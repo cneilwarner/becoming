@@ -90,6 +90,7 @@ model Reading {
   pdfSize    Int?
   pdfReady   Boolean  @default(false) // all parts arrived
   journal    String?
+  role       String? // "required" (syllabus primary reading / graded) or "recommended" (secondary, supplemental); null = not on a syllabus
   readAt     DateTime? // marked read in the library (a done reading task also counts as read)
   pages      Int?
   createdAt  DateTime @default(now())

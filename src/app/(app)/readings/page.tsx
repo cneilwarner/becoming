@@ -27,10 +27,38 @@ const FILTERS = [
   { key: "unread", label: "Unread" },
   { key: "read", label: "Read" },
 ] as const;
+const TYPES = [
+  { key: "all", label: "Any" },
+  { key: "required", label: "Required" },
+  { key: "recommended", label: "Recommended" },
+] as const;
 
-export default async function ReadingsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const { show: showParam } = await searchParams;
+function filterHref(show: string, type: string): string {
+  const q = new URLSearchParams();
+  if (show !== "all") q.set("show", show);
+  if (type !== "all") q.set("type", type);
+  const qs = q.toString();
+  return qs ? `/readings?${qs}` : "/readings";
+}
+
+function Pill({ href, active, label, count }: { href: string; active: boolean; label: string; count: number }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      className={`rounded-full px-3 py-1 text-sm transition ${
+        active ? "bg-accent text-on-accent" : "border border-line text-muted hover:border-accent hover:text-accent"
+      }`}
+    >
+      {label} <span className="opacity-70">{count}</span>
+    </Link>
+  );
+}
+
+export default async function ReadingsPage({ searchParams }: { searchParams: Promise<{ show?: string; type?: string }> }) {
+  const { show: showParam, type: typeParam } = await searchParams;
   const show = FILTERS.some((f) => f.key === showParam) ? showParam! : "all";
+  const type = TYPES.some((t) => t.key === typeParam) ? typeParam! : "all";
   const today = todayStr();
   const readings = await load();
   const upcoming = readings
@@ -38,10 +66,12 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => a.item!.deadline!.localeCompare(b.item!.deadline!));
   const [next, ...later] = upcoming;
   const deep = readings.filter((r) => r.starTheme).sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || sortKey(a).localeCompare(sortKey(b)));
-  const all = [...readings]
-    .filter((r) => show === "all" || (show === "read") === isDone(r))
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-  const counts = { all: readings.length, read: readings.filter(isDone).length, unread: readings.filter((r) => !isDone(r)).length };
+  const showOk = (r: Row, sh: string) => sh === "all" || (sh === "read") === isDone(r);
+  const typeOk = (r: Row, ty: string) => ty === "all" || r.role === ty;
+  const all = readings.filter((r) => showOk(r, show) && typeOk(r, type)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  // Each pill's count respects the other group's current choice.
+  const showCount = (sh: string) => readings.filter((r) => showOk(r, sh) && typeOk(r, type)).length;
+  const typeCount = (ty: string) => readings.filter((r) => showOk(r, show) && typeOk(r, ty)).length;
   const readCount = readings.filter(isDone).length;
 
   return (
@@ -125,23 +155,21 @@ export default async function ReadingsPage({ searchParams }: { searchParams: Pro
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="h2">All papers</h2>
-            <nav className="flex gap-1.5" aria-label="Filter papers">
-              {FILTERS.map((f) => (
-                <Link
-                  key={f.key}
-                  href={f.key === "all" ? "/readings" : `/readings?show=${f.key}`}
-                  scroll={false}
-                  className={`rounded-full px-3 py-1 text-sm transition ${
-                    show === f.key ? "bg-accent text-on-accent" : "border border-line text-muted hover:border-accent hover:text-accent"
-                  }`}
-                >
-                  {f.label} <span className="opacity-70">{counts[f.key]}</span>
-                </Link>
-              ))}
+            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Filter papers">
+              <div className="flex gap-1.5">
+                {TYPES.map((t) => (
+                  <Pill key={t.key} href={filterHref(show, t.key)} active={type === t.key} label={t.label} count={typeCount(t.key)} />
+                ))}
+              </div>
+              <div className="flex gap-1.5">
+                {FILTERS.map((f) => (
+                  <Pill key={f.key} href={filterHref(f.key, type)} active={show === f.key} label={f.label} count={showCount(f.key)} />
+                ))}
+              </div>
             </nav>
           </div>
           {all.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">{show === "read" ? "Nothing marked read yet." : "Everything's read."}</p>
+            <p className="mt-4 text-sm text-muted">{show === "read" ? "Nothing marked read yet." : show === "unread" ? "Everything's read." : "No papers match."}</p>
           ) : (
             <ul className="mt-3 divide-y divide-line border-y border-line">
               {all.map((r) => {
