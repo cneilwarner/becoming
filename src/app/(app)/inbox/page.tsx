@@ -14,7 +14,8 @@ export default async function InboxPage() {
   ]);
   const today = todayStr();
   const [y, m] = today.split("-").map(Number);
-  const defaultYear = m >= 10 ? y + 1 : y; // autumn uploads are usually for spring
+  // Fall semester runs into December, so only roll to next year at the very end of the year.
+  const defaultYear = m === 12 && Number(today.slice(8)) > 20 ? y + 1 : y;
 
   return (
     <div className="space-y-6">

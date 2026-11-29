@@ -38,16 +38,11 @@ export function RoutineForm({ routine, areas }: { routine?: RoutineFormValue; ar
       <label>
         <span className="label">Type</span>
         <select name="kind" value={kind} onChange={(e) => setKind(e.target.value)} className="input">
-          <option value="anchor">Fixed anchor</option>
-          <option value="quota">Weekly quota</option>
+          <option value="anchor">Daily</option>
+          <option value="quota">Weekly</option>
         </select>
       </label>
-      {kind === "anchor" ? (
-        <label>
-          <span className="label">Time</span>
-          <input type="time" name="startTime" defaultValue={routine?.startTime ?? "07:00"} className="input" />
-        </label>
-      ) : (
+      {kind === "quota" && (
         <label>
           <span className="label">Times / week</span>
           <input type="number" min={1} max={14} name="timesPerWeek" defaultValue={routine?.timesPerWeek ?? 2} className="input" />

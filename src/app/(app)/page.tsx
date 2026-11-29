@@ -38,29 +38,7 @@ export default async function TodayPage() {
         )
       : [];
 
-  type Slot = { key: string; start: string; end?: string; label: string; kind: "anchor" | "event"; sub?: string; routineId?: string; calendar?: string };
-  const slots: Slot[] = [
-    ...plan.anchors
-      .filter((a) => a.startTime)
-      .map((a) => ({
-        key: `a-${a.id}`,
-        start: a.startTime!,
-        end: undefined,
-        label: a.name,
-        kind: "anchor" as const,
-        sub: `${a.durationMin} min`,
-        routineId: a.id,
-      })),
-    ...plan.events.filter((e) => !e.allDay).map((e) => ({
-      key: e.id,
-      start: e.start,
-      end: e.end,
-      label: e.title,
-      kind: "event" as const,
-      sub: CALENDAR_LABEL[e.calendar],
-      calendar: e.calendar,
-    })),
-  ].sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+  const timed = plan.events.filter((e) => !e.allDay).sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
   const allDay = plan.events.filter((e) => e.allDay);
 
   return (
@@ -123,9 +101,8 @@ export default async function TodayPage() {
         <aside className="space-y-6">
           <div className="card card-tint p-5">
             <h2 className="h2 mb-1">Day shape</h2>
-            <p className="mb-3 text-xs text-muted">
-              Anchors count as kept. Tap one only if you skipped it. Hard stop {fmtTime(settings.hardStop)}.
-            </p>
+            <p className="mb-3 text-xs text-muted">Your calendar. Hard stop {fmtTime(settings.hardStop)}.</p>
+            {allDay.length === 0 && timed.length === 0 && <Empty>No meetings today.</Empty>}
             {allDay.length > 0 && (
               <ul className="mb-3 space-y-1">
                 {allDay.map((e) => (
@@ -140,32 +117,39 @@ export default async function TodayPage() {
               </ul>
             )}
             <ol className="space-y-1.5">
-              {slots.map((s) => (
-                <li key={s.key} className="flex items-start gap-3 text-sm">
-                  <span className="w-16 shrink-0 pt-0.5 text-xs tabular-nums text-muted">{fmtTime(s.start)}</span>
-                  {s.kind === "anchor" ? (
-                    <AnchorToggle
-                      routineId={s.routineId!}
-                      day={today}
-                      label={s.label}
-                      sub={s.sub}
-                      missed={missedToday.some((m) => m.routineId === s.routineId)}
-                    />
-                  ) : (
-                    <div className={`min-w-0 flex-1 rounded-md border-l-2 bg-bg px-2 py-1 ${s.calendar === "work" ? "border-accent" : "border-muted"}`}>
-                      <div className="truncate">{s.label}</div>
-                      <div className="text-[11px] text-muted">
-                        {s.sub} · until {fmtTime(s.end!)}
-                      </div>
+              {timed.map((e) => (
+                <li key={e.id} className="flex items-start gap-3 text-sm">
+                  <span className="w-16 shrink-0 pt-0.5 text-xs tabular-nums text-muted">{fmtTime(e.start)}</span>
+                  <div className={`min-w-0 flex-1 rounded-md border-l-2 bg-bg px-2 py-1 ${e.calendar === "work" ? "border-accent" : "border-muted"}`}>
+                    <div className="truncate">{e.title}</div>
+                    <div className="text-[11px] text-muted">
+                      {CALENDAR_LABEL[e.calendar]} · until {fmtTime(e.end)}
                     </div>
-                  )}
+                  </div>
                 </li>
               ))}
             </ol>
           </div>
 
           <div className="card p-5">
-            <h2 className="h2 mb-3">Weekly routines today</h2>
+            <h2 className="h2 mb-1">Routines today</h2>
+            <p className="mb-3 text-xs text-muted">Fit these in wherever they land. They count as done unless you tap one as skipped.</p>
+            {plan.anchors.length > 0 && (
+              <ul className="mb-4 space-y-1.5">
+                {plan.anchors.map((a) => (
+                  <li key={a.id} className="flex text-sm">
+                    <AnchorToggle
+                      routineId={a.id}
+                      day={today}
+                      label={a.name}
+                      sub={`${a.durationMin} min`}
+                      missed={missedToday.some((m) => m.routineId === a.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Weekly, placed today</h3>
             {plan.quotas.length ? (
               <ul className="space-y-2">
                 {plan.quotas.map((q) => (
