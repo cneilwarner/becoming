@@ -52,6 +52,7 @@ model Item {
   size         String    @default("M") // S | M | L
   horizon      String    @default("later") // week | month | quarter | later
   scheduledDay String?
+  rolledFrom   String? // first day it was pinned to, once it rolls over unfinished
   source       String    @default("manual") // manual | granola | syllabus
   sourceRef    String? // id of the meeting / syllabus line, for de-duplication
   goalId       String?

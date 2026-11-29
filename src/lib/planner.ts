@@ -30,10 +30,25 @@ export async function getSettings(): Promise<Settings> {
 }
 
 /**
+ * Unfinished items pinned to a past day move to today. rolledFrom keeps the
+ * first day they were pinned to, so the board can say "from Thu".
+ */
+export async function rollOverUnfinished(today = todayStr()) {
+  const late = await prisma.item.findMany({
+    where: { status: "active", scheduledDay: { lt: today } },
+    select: { id: true, scheduledDay: true, rolledFrom: true },
+  });
+  for (const it of late) {
+    await prisma.item.update({ where: { id: it.id }, data: { scheduledDay: today, rolledFrom: it.rolledFrom ?? it.scheduledDay } });
+  }
+}
+
+/**
  * Housekeeping run on page load: deadline-driven horizon promotion and
  * auto-archiving of temporary areas once their work is done.
  */
 export async function runMaintenance(today = todayStr()) {
+  await rollOverUnfinished(today);
   const open = await prisma.item.findMany({
     where: { status: { in: ["active", "inbox"] }, deadline: { not: null } },
     select: { id: true, horizon: true, deadline: true },

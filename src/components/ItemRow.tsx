@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { setItemStatus } from "@/app/actions";
-import { AreaDot, SizeBadge, SourceTag } from "./bits";
-import { fmtShort } from "@/lib/dates";
+import { AreaDot, SizeBadge } from "./bits";
+import { dowShort, fmtShort } from "@/lib/dates";
 
 export interface ItemLite {
   id: string;
@@ -14,6 +14,7 @@ export interface ItemLite {
   deadline: string | null;
   scheduledDay: string | null;
   source: string;
+  rolledFrom?: string | null;
   area: { name: string; color: string };
 }
 
@@ -33,7 +34,7 @@ export function ItemRow({ item, showDay = false }: { item: ItemLite; showDay?: b
       <Link href={`/items/${item.id}`} className={`min-w-0 flex-1 truncate text-sm hover:underline ${done ? "text-muted line-through" : ""}`}>
         {item.title}
       </Link>
-      <SourceTag source={item.source} />
+      {item.rolledFrom && !done && <span className="shrink-0 text-xs text-warn">↻ from {dowShort(item.rolledFrom)}</span>}
       {showDay && item.scheduledDay && <span className="text-xs text-muted">{fmtShort(item.scheduledDay)}</span>}
       {item.deadline && <span className="shrink-0 text-xs text-muted">due {fmtShort(item.deadline)}</span>}
       <SizeBadge size={item.size} />

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { moveQuota, placeQuota, scheduleItem } from "@/app/actions";
+import { moveQuota, placeQuota, scheduleItem, setItemStatus } from "@/app/actions";
 import { dowShort, fmtShort, fmtTime } from "@/lib/dates";
 import type { Warning } from "@/lib/capacity";
-import { AreaDot, CapacityBar, SizeBadge, SourceTag, Warnings } from "./bits";
+import { CapacityBar, SizeBadge, Warnings } from "./bits";
 
 export interface BoardItem {
   id: string;
@@ -14,7 +14,7 @@ export interface BoardItem {
   status: string;
   deadline: string | null;
   scheduledDay: string | null;
-  source: string;
+  rolledFrom: string | null;
   area: { name: string; color: string };
 }
 
@@ -25,9 +25,7 @@ export interface BoardDay {
   items: BoardItem[];
   quotas: { id: string; name: string; status: string }[];
   meetingHours: number;
-  eventCount: number;
   events: { id: string; title: string; start: string; end: string; work: boolean; allDay: boolean }[];
-  anchorCount: number;
   energy: string | null;
   used: number;
   budget: number;
@@ -49,10 +47,11 @@ function setDrag(e: React.DragEvent, d: Drag) {
   e.dataTransfer.effectAllowed = "move";
 }
 
-function ItemChip({ item, days, compact }: { item: BoardItem; days: string[]; compact?: boolean }) {
+function ItemChip({ item, days, today }: { item: BoardItem; days: string[]; today: string }) {
   const [pending, start] = useTransition();
   const done = item.status === "done";
-  const late = item.deadline && item.scheduledDay && item.scheduledDay > item.deadline;
+  const overdue = !done && !!item.deadline && item.deadline < today;
+  const late = !done && !!item.deadline && !!item.scheduledDay && item.scheduledDay > item.deadline;
   return (
     <div
       draggable={!done}
@@ -60,28 +59,40 @@ function ItemChip({ item, days, compact }: { item: BoardItem; days: string[]; co
       className={`group rounded-lg border border-line bg-panel px-2 py-1.5 text-sm shadow-sm ${
         done ? "opacity-50" : "cursor-grab active:cursor-grabbing"
       } ${pending ? "opacity-40" : ""}`}
+      style={{ borderLeft: `3px solid ${item.area.color}` }}
+      title={item.area.name}
     >
       <div className="flex items-start gap-1.5">
-        <span className="pt-1.5">
-          <AreaDot color={item.area.color} title={item.area.name} />
-        </span>
+        {item.scheduledDay && (
+          <input
+            type="checkbox"
+            className="mt-1 h-3.5 w-3.5 shrink-0 accent-[var(--accent)]"
+            checked={done}
+            onChange={() => start(() => setItemStatus(item.id, done ? "active" : "done"))}
+            aria-label={`Mark ${item.title} ${done ? "not done" : "done"}`}
+          />
+        )}
         <Link href={`/items/${item.id}`} className={`min-w-0 flex-1 leading-snug hover:underline ${done ? "line-through" : ""}`}>
           {item.title}
         </Link>
         <SizeBadge size={item.size} />
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pl-4 text-[11px] text-muted">
-        {item.deadline && <span className={`whitespace-nowrap ${late ? "font-medium text-danger" : ""}`}>due {fmtShort(item.deadline)}</span>}
-        <SourceTag source={item.source} />
-        {!compact && <span className="flex-1" />}
-        {/* Keyboard / touch fallback for drag and drop */}
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
+        {item.rolledFrom && !done && <span className="whitespace-nowrap text-warn">↻ from {dowShort(item.rolledFrom)}</span>}
+        {item.deadline && (
+          <span className={`whitespace-nowrap ${overdue || late ? "font-medium text-danger" : ""}`}>
+            {overdue ? "overdue · " : "due "}
+            {fmtShort(item.deadline)}
+          </span>
+        )}
+        {/* Keyboard / touch fallback for drag and drop; shown on hover or focus. */}
         <select
           aria-label={`Move ${item.title}`}
-          className="ml-auto max-w-full rounded border border-transparent bg-transparent text-[11px] text-muted hover:border-line"
+          className="ml-auto hidden max-w-full rounded border border-line bg-transparent text-[11px] text-muted focus:inline-block group-hover:inline-block"
           value={item.scheduledDay && days.includes(item.scheduledDay) ? item.scheduledDay : ""}
           onChange={(e) => start(() => scheduleItem(item.id, e.target.value || null))}
         >
-          <option value="">Unscheduled</option>
+          <option value="">Not placed</option>
           {days.map((d) => (
             <option key={d} value={d}>
               {dowShort(d)} {fmtShort(d)}
@@ -97,7 +108,9 @@ export function WeekBoard({
   days,
   pool,
   quotas,
+  today,
 }: {
+  today: string;
   days: BoardDay[];
   pool: BoardItem[];
   quotas: { id: string; name: string; target: number; placed: number }[];
@@ -135,10 +148,10 @@ export function WeekBoard({
           className={`card card-tint p-3 transition ${over === "pool" ? "ring-2 ring-accent" : ""}`}
         >
           <h2 className="h2 mb-1">To place</h2>
-          <p className="mb-2 text-xs text-muted">This week, this month, or due within a month. Drag onto a day. Drop back here to unschedule.</p>
+          <p className="mb-2 text-xs text-muted">Drag onto a day. Last week&apos;s unfinished items land here too.</p>
           <div className="max-h-[520px] space-y-1.5 overflow-y-auto pr-1">
             {pool.length ? (
-              pool.map((i) => <ItemChip key={i.id} item={i} days={dayKeys} />)
+              pool.map((i) => <ItemChip key={i.id} item={i} days={dayKeys} today={today} />)
             ) : (
               <p className="py-4 text-center text-sm text-muted">All placed.</p>
             )}
@@ -186,10 +199,7 @@ export function WeekBoard({
               {d.energy && <span className="text-[11px] text-muted">energy {d.energy}</span>}
             </div>
             <CapacityBar used={d.used} budget={d.budget} />
-            <div className="mt-1 text-[11px] text-muted">
-              {d.eventCount ? `${d.meetingHours.toFixed(1)}h meetings · ` : ""}
-              {d.anchorCount} anchors
-            </div>
+            {d.meetingHours > 0 && <div className="mt-1 text-[11px] text-muted">{d.meetingHours.toFixed(1)}h of events</div>}
 
             {d.events.length > 0 && (
               <ul className="mt-2 space-y-1">
@@ -208,7 +218,7 @@ export function WeekBoard({
 
             <div className="mt-2 flex-1 space-y-1.5">
               {d.items.map((i) => (
-                <ItemChip key={i.id} item={i} days={dayKeys} compact />
+                <ItemChip key={i.id} item={i} days={dayKeys} today={today} />
               ))}
               {d.quotas.map((q) => (
                 <div
