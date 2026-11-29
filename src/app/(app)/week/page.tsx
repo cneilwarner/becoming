@@ -5,6 +5,7 @@ import { buildWeek, energyPattern, getSettings, neglectedGoals, planningPool, ro
 import { WeekBoard, type BoardDay, type BoardItem } from "@/components/WeekBoard";
 import { ArchiveAreaButton } from "@/components/ArchiveAreaButton";
 import { Empty } from "@/components/bits";
+import { TriageSection } from "@/components/TriageSection";
 import type { ItemWithArea } from "@/lib/planner";
 
 function toBoardItem(i: ItemWithArea): BoardItem {
@@ -105,6 +106,8 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
         </div>
       </header>
 
+      <TriageSection />
+
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="card card-focus p-4">
           <h2 className="h2 mb-2">This week&apos;s load</h2>
@@ -117,7 +120,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
               : "No collisions or overloads. Nice."}
           </p>
           {inboxCount > 0 && (
-            <Link href="/inbox" className="mt-2 inline-block text-xs text-accent underline">
+            <Link href="#triage" className="mt-2 inline-block text-xs text-accent underline">
               {inboxCount} item{inboxCount > 1 ? "s" : ""} waiting in triage
             </Link>
           )}

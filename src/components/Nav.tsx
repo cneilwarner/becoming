@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "Today" },
   { href: "/week", label: "Week & Sunday review" },
-  { href: "/inbox", label: "Triage inbox" },
   { href: "/timeline", label: "Timeline" },
   { href: "/goals", label: "Goals" },
   { href: "/routines", label: "Routines" },
@@ -28,7 +27,7 @@ export function Nav({ inboxCount }: { inboxCount: number }) {
             }`}
           >
             {l.label}
-            {l.href === "/inbox" && inboxCount > 0 && (
+            {l.href === "/week" && inboxCount > 0 && (
               <span className="rounded-full bg-accent px-2 text-xs font-semibold text-on-accent">{inboxCount}</span>
             )}
           </Link>
