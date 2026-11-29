@@ -123,3 +123,15 @@ export async function POST(req: Request) {
   }
   return Response.json({ created, skipped });
 }
+
+/** Dismiss untriaged items from one source (e.g. a bad syllabus import): DELETE ?source=syllabus */
+export async function DELETE(req: Request) {
+  if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
+  const denied = unauthorized(req);
+  if (denied) return denied;
+  const source = new URL(req.url).searchParams.get("source");
+  if (!source || !["syllabus", "granola"].includes(source)) return Response.json({ error: "source must be syllabus or granola" }, { status: 400 });
+  const r = await prisma.item.updateMany({ where: { status: "inbox", source }, data: { status: "dismissed" } });
+  if (r.count) revalidatePath("/", "layout");
+  return Response.json({ dismissed: r.count });
+}
