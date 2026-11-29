@@ -17,6 +17,8 @@ export interface BoardItem {
   rolledFrom: string | null;
   startBy: string | null;
   area: { name: string; color: string };
+  /** Set when this task assigns a reading in the library. */
+  reading?: { id: string; starred: string | null; hasPdf: boolean } | null;
 }
 
 export interface BoardDay {
@@ -78,12 +80,22 @@ function ItemChip({ item, today, inPool }: { item: BoardItem; today: string; inP
           />
         )}
         <div className="min-w-0 flex-1">
+          {item.reading?.starred && (
+            <span className="mr-1.5 text-accent" title={`Worth a deep read: ${item.reading.starred}`} aria-label="Worth a deep read">
+              ★
+            </span>
+          )}
           <Link href={`/items/${item.id}`} className={`font-medium leading-snug hover:underline ${done ? "line-through" : ""}`}>
             {item.title}
           </Link>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
             <span className="font-medium text-ink/80">{item.area.name}</span>
             {item.size === "L" && <span>· large</span>}
+            {item.reading && (
+              <Link href={`/readings/${item.reading.id}`} className="font-medium text-accent hover:underline">
+                · {item.reading.hasPdf ? "Open" : "Abstract"}
+              </Link>
+            )}
             {item.rolledFrom && !done && <span className="text-warn">· carried from {dowShort(item.rolledFrom)}</span>}
             {showStart ? (
               <span className={startNow ? "font-medium text-warn" : ""}>· {startNow ? "start now" : `start by ${fmtShort(item.startBy!)}`}</span>

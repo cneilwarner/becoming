@@ -8,7 +8,9 @@ import { TriageSection } from "@/components/TriageSection";
 import type { ItemWithArea } from "@/lib/planner";
 import { byStartBy, startBy } from "@/lib/startBy";
 
-function toBoardItem(i: ItemWithArea): BoardItem {
+type ReadingLink = NonNullable<BoardItem["reading"]>;
+
+function toBoardItem(i: ItemWithArea, readings: Map<string, ReadingLink>): BoardItem {
   return {
     id: i.id,
     title: i.title,
@@ -19,7 +21,17 @@ function toBoardItem(i: ItemWithArea): BoardItem {
     rolledFrom: i.rolledFrom,
     startBy: startBy(i),
     area: { name: i.area.name, color: i.area.color },
+    reading: readings.get(i.id) ?? null,
   };
+}
+
+/** Library readings linked to these tasks, for the star and Open link on their cards. */
+async function readingLinks(itemIds: string[]): Promise<Map<string, ReadingLink>> {
+  const rows = await prisma.reading.findMany({
+    where: { itemId: { in: itemIds } },
+    select: { id: true, itemId: true, starTheme: true, pdfReady: true },
+  });
+  return new Map(rows.map((r) => [r.itemId!, { id: r.id, starred: r.starTheme, hasPdf: r.pdfReady }]));
 }
 
 export default async function WeekPage({ searchParams }: { searchParams: Promise<{ w?: string }> }) {
@@ -51,11 +63,12 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
     }),
   ]);
 
+  const readings = await readingLinks([...days.flatMap((d) => d.items), ...pool].map((i) => i.id));
   const boardDays: BoardDay[] = days.map((d) => ({
     day: d.day,
     isToday: d.isToday,
     isPast: d.isPast,
-    items: d.items.map(toBoardItem),
+    items: d.items.map((i) => toBoardItem(i, readings)),
     quotas: d.quotas.map((q) => ({ id: q.id, name: q.routine.name, status: q.status })),
     meetingHours: d.meetingHours,
     events: [...d.events]
@@ -176,7 +189,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
 
       <WeekBoard
         days={boardDays}
-        pool={byStartBy(pool).map(toBoardItem)}
+        pool={byStartBy(pool).map((i) => toBoardItem(i, readings))}
         today={today}
         quotas={quotas.map((q) => ({
           id: q.id,

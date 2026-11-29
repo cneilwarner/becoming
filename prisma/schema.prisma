@@ -61,9 +61,32 @@ model Item {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   completedAt  DateTime?
+  reading      Reading?
 
   @@index([status])
   @@index([scheduledDay])
+}
+
+// An article or chapter in the library. Usually linked to the syllabus reading task that
+// assigns it; Claude fills it in through /api/ingest/readings (abstract, star, PDF).
+model Reading {
+  id         String   @id @default(cuid())
+  key        String   @unique // stable id Claude picks, e.g. "stirman-pennebaker-2001"
+  itemId     String?  @unique
+  item       Item?    @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  title      String
+  authors    String?
+  year       Int?
+  course     String?
+  abstract   String?
+  starTheme  String? // set when it matches Neil's research interests: the theme it matches
+  starReason String? // one sentence on why
+  pdfParts   String[] @default([]) // private Vercel Blob pathnames, in order (big PDFs arrive in pieces)
+  pdfSize    Int?
+  pdfReady   Boolean  @default(false) // all parts arrived
+  pages      Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model Routine {
