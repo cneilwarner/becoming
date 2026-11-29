@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { moveQuota, placeQuota, scheduleItem, setItemStatus } from "@/app/actions";
+import { autoPlaceWeek, unplaceItems } from "@/app/planActions";
 import { dowShort, fmtShort, fmtTime } from "@/lib/dates";
 import type { Warning } from "@/lib/capacity";
 
@@ -127,6 +128,7 @@ export function WeekBoard({
 }) {
   const [over, setOver] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [lastPlaced, setLastPlaced] = useState<string[] | null>(null);
   const dayKeys = days.map((d) => d.day);
   const lastDay = dayKeys[dayKeys.length - 1];
   // Due, overdue or due to start by the end of this week: these need a day now.
@@ -165,7 +167,31 @@ export function WeekBoard({
               + New item
             </Link>
           </div>
-          <p className="mb-3 text-xs text-muted">Drag onto a day.</p>
+          <p className="mb-3 text-xs text-muted">Drag onto a day, or let the planner spread them out.</p>
+          {thisWeek.length > 0 && (
+            <button
+              disabled={pending}
+              onClick={() => start(async () => setLastPlaced((await autoPlaceWeek(dayKeys[0])).map((p) => p.id)))}
+              className="btn btn-primary mb-3 w-full justify-center"
+            >
+              Auto-place {thisWeek.length} for this week
+            </button>
+          )}
+          {lastPlaced && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm">
+              <span>Placed {lastPlaced.length}. Move any you like.</span>
+              <button
+                disabled={pending}
+                onClick={() => start(async () => {
+                  await unplaceItems(lastPlaced);
+                  setLastPlaced(null);
+                })}
+                className="font-medium text-accent hover:underline"
+              >
+                Undo
+              </button>
+            </div>
+          )}
           <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
             {pool.length ? (
               [
