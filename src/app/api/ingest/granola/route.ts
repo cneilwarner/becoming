@@ -141,14 +141,16 @@ export async function DELETE(req: Request) {
 const Patch = z.object({
   find: z.string().min(3).max(100),
   replace: z.string().max(100).optional(),
-  deadline: Day.optional(),
+  deadline: Day.nullable().optional(),
   dismiss: z.literal(true).optional(),
+  unplace: z.literal(true).optional(),
 });
 
 /**
  * Bulk fix across open items whose title contains `find` (case-insensitive, literal text):
  * {"find":" with Kassy","replace":""} edits titles; {"find":"Read Fazio","deadline":"2026-12-04"} sets the due date;
- * {"find":"...","dismiss":true} drops the matching items.
+ * {"find":"...","dismiss":true} drops the matching items; {"find":"...","deadline":null} clears the due date;
+ * {"find":"...","unplace":true} takes the items off their day and back to Triage.
  */
 export async function PATCH(req: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
@@ -156,14 +158,22 @@ export async function PATCH(req: Request) {
   if (denied) return denied;
   const parsed = Patch.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "bad request" }, { status: 400 });
-  const { find, replace, deadline, dismiss } = parsed.data;
+  const { find, replace, deadline, dismiss, unplace } = parsed.data;
   const pattern = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
   const items = await prisma.item.findMany({ where: { status: { in: ["inbox", "active"] }, title: { contains: find.trim(), mode: "insensitive" } } });
   const today = todayStr();
   const changed: string[] = [];
   for (const it of items) {
-    const data: { title?: string; deadline?: string; horizon?: string; status?: string } = {};
+    const data: { title?: string; deadline?: string | null; horizon?: string; status?: string; scheduledDay?: null; rolledFrom?: null } = {};
     if (dismiss) data.status = "dismissed";
+    if (unplace && it.scheduledDay) {
+      data.scheduledDay = null;
+      data.rolledFrom = null;
+    }
+    if (deadline === null && it.deadline) {
+      data.deadline = null;
+      data.horizon = "month";
+    }
     if (replace !== undefined) {
       const title = it.title.replace(pattern, replace).replace(/\s{2,}/g, " ").trim();
       if (title && title !== it.title) data.title = title;
