@@ -25,7 +25,7 @@ export async function autoPlaceWeek(monday: string): Promise<{ id: string; day: 
     .filter((d) => d.day >= today)
     .map((d) => ({ day: d.day, remaining: d.capacity.budget - d.capacity.used, workDay: settings.workDays.includes(weekday(d.day)) }));
   const placed = autoPlace(
-    urgent.map((i) => ({ id: i.id, points: sizePoints(i.size as Size, settings), deadline: i.deadline, isWork: i.area.isWork })),
+    urgent.map((i) => ({ id: i.id, points: sizePoints(i.size as Size, settings), deadline: i.deadline, isWork: i.area.isWork, startBy: i.size === "L" ? startBy(i) : null })),
     open,
   );
   for (const p of placed) {

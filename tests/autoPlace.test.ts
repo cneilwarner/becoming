@@ -21,6 +21,12 @@ describe("autoPlace", () => {
     expect(autoPlace([{ id: "c", points: 1, deadline: "2026-11-30", isWork: true }], week)[0].day).toBe("2026-11-30");
   });
 
+  it("starts a large item early: first day with room from its start-by date", () => {
+    const big = { id: "L", points: 2, deadline: "2026-12-11", isWork: false, startBy: "2026-11-27" };
+    expect(autoPlace([big], week)[0].day).toBe("2026-11-30");
+    expect(autoPlace([{ ...big, startBy: "2026-12-01" }], week)[0].day).toBe("2026-12-01");
+  });
+
   it("keeps work items on work days", () => {
     expect(autoPlace([{ id: "w", points: 2, deadline: null, isWork: true }], week)[0].day).toBe("2026-12-01");
   });
