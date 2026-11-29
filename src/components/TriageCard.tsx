@@ -38,7 +38,7 @@ export function TriageCard({
     <form
       action={(fd) => start(() => saveItem(fd))}
       title={item.notes ?? undefined}
-      className={`group flex items-center gap-3 py-2.5 pl-4 pr-2 ${pending ? "opacity-40" : ""}`}
+      className={`group flex items-center gap-3 py-1.5 pl-4 pr-2 hover:bg-bg/40 ${pending ? "opacity-40" : ""}`}
     >
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="status" value="active" />
@@ -96,7 +96,7 @@ export function TriageCard({
             className="rounded-md bg-bg px-1.5 py-0.5 text-xs"
           />
         ) : deadline ? (
-          <button type="button" onClick={() => setEditingDate(true)} className={`rounded-md px-1.5 py-0.5 text-xs hover:bg-bg ${overdue ? "font-medium text-danger" : "text-ink"}`}>
+          <button type="button" onClick={() => setEditingDate(true)} className={`rounded-md px-1.5 py-0.5 text-xs hover:bg-bg ${overdue ? "font-medium text-danger" : "text-muted"}`}>
             {overdue ? `overdue · ${fmtShort(deadline)}` : fmtShort(deadline)}
           </button>
         ) : (
@@ -108,14 +108,15 @@ export function TriageCard({
           type="button"
           title="Size: tap to change"
           onClick={() => setSize(NEXT_SIZE[size] ?? "M")}
-          className="w-7 rounded-md border border-line py-0.5 text-center text-xs font-medium hover:border-accent"
+          className="w-6 rounded-md border border-transparent py-0.5 text-center text-xs text-muted hover:border-accent hover:text-ink"
         >
           {size}
         </button>
       </div>
 
-      <div className="flex shrink-0 gap-1">
-        <button title="Keep" aria-label="Keep" disabled={pending} className="grid h-8 w-8 place-items-center rounded-md border border-line text-accent hover:bg-accent hover:text-on-accent">
+      {/* Keep / drop appear on hover, so the list reads as a list of titles. */}
+      <div className="flex shrink-0 gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+        <button title="Keep" aria-label="Keep" disabled={pending} className="grid h-7 w-7 place-items-center rounded-md border border-line text-accent hover:bg-accent hover:text-on-accent">
           ✓
         </button>
         <button
@@ -124,7 +125,7 @@ export function TriageCard({
           aria-label="Drop"
           disabled={pending}
           onClick={() => start(() => setItemStatus(item.id, "dismissed"))}
-          className="grid h-8 w-8 place-items-center rounded-md border border-line text-muted hover:border-danger hover:text-danger"
+          className="grid h-7 w-7 place-items-center rounded-md border border-line text-muted hover:border-danger hover:text-danger"
         >
           ✕
         </button>

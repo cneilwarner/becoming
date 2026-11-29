@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { todayStr } from "@/lib/dates";
 import { areaGoalIds } from "@/lib/areaGoals";
 import { TriageCard } from "./TriageCard";
+import { TriageGroup } from "./TriageGroup";
 import { AcceptAll, DropAll } from "./CaptureForms";
 
 /**
@@ -28,7 +29,6 @@ export async function TriageSection() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="h2">New to triage · {items.length}</h2>
-          <p className="text-xs text-muted">From your meetings and syllabus. Keep what&apos;s yours, then plan it into the week below.</p>
         </div>
         {groups.length > 1 && <AcceptAll label={`Keep all ${items.length}`} />}
       </div>
@@ -36,10 +36,10 @@ export async function TriageSection() {
       <div className="card overflow-hidden">
         {groups.map(({ area, items: rows }, gi) => (
           <div key={area.id} className={gi ? "border-t border-line" : ""}>
-            <div className="flex items-center gap-2 bg-bg/40 px-4 py-2">
+            <div className="flex items-center gap-2 px-4 pb-1 pt-3">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: area.color }} />
-              <h3 className="text-sm font-semibold">{area.name}</h3>
-              <span className="text-sm text-muted">{rows.length}</span>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{area.name}</h3>
+              <span className="text-xs text-muted">{rows.length}</span>
               {rows.length > 1 && (
                 <span className="ml-auto flex gap-1">
                   <DropAll areaId={area.id} label="Drop all" />
@@ -47,7 +47,7 @@ export async function TriageSection() {
                 </span>
               )}
             </div>
-            <div className="divide-y divide-line">
+            <TriageGroup>
               {rows.map((i) => (
                 <TriageCard
                   key={i.id}
@@ -56,7 +56,7 @@ export async function TriageSection() {
                   today={today}
                 />
               ))}
-            </div>
+            </TriageGroup>
           </div>
         ))}
       </div>
