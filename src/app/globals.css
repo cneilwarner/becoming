@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f7f5f1;
-  --panel: #ffffff;
-  --ink: #2b2925;
-  --muted: #77726a;
-  --line: #e6e1d8;
-  --accent: #3f6f6a;
-  --accent-soft: #e3eeec;
-  --warn: #b5642d;
-  --warn-soft: #fbeee3;
-  --danger: #a8423a;
+  /* "paint" board: linen, ink navy, cobalt, cloud slate */
+  --bg: #f2efe8;
+  --panel: #fbfaf6;
+  --ink: #1a2238;
+  --muted: #6a7184;
+  --line: #dcd8ce;
+  --accent: #2a44a8;
+  --accent-soft: #e3e7f4;
+  --on-accent: #fbfaf6;
+  --warn: #9c5f2c;
+  --warn-soft: #f4eadf;
+  --danger: #9a2f3b;
 }
 
 @theme inline {
@@ -24,21 +26,25 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
+  --color-on-accent: var(--on-accent);
   --font-sans: var(--font-inter);
+  --font-serif: var(--font-display);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1b1a18;
-    --panel: #252421;
-    --ink: #ece8e1;
-    --muted: #a39d93;
-    --line: #3a3833;
-    --accent: #7fb3ab;
-    --accent-soft: #2b3a37;
-    --warn: #e09a63;
-    --warn-soft: #3b2e23;
-    --danger: #e0786f;
+    /* night sky over water */
+    --bg: #0e1322;
+    --panel: #151b2e;
+    --ink: #ebe6db;
+    --muted: #8d94a7;
+    --line: #262e45;
+    --accent: #8aa2f2;
+    --accent-soft: #1c2650;
+    --on-accent: #0e1322;
+    --warn: #d6a26b;
+    --warn-soft: #2e261d;
+    --danger: #e3848a;
   }
 }
 
@@ -47,24 +53,33 @@ body {
   color: var(--ink);
 }
 
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .card {
-  @apply rounded-xl border border-line bg-panel;
+  @apply rounded-md border border-line bg-panel;
 }
 .btn {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent hover:text-accent disabled:opacity-50;
 }
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:opacity-90 disabled:opacity-50;
 }
 .input {
-  @apply w-full rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink outline-none focus:border-accent;
+  @apply w-full rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink outline-none focus:border-accent;
 }
 .label {
   @apply mb-1 block text-xs font-medium uppercase tracking-wide text-muted;
 }
 .h1 {
-  @apply text-2xl font-semibold tracking-tight;
+  @apply font-serif text-4xl font-medium tracking-tight;
 }
 .h2 {
-  @apply text-sm font-semibold uppercase tracking-wide text-muted;
+  @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-muted;
+}
+
+.wordmark {
+  @apply font-serif text-2xl font-medium tracking-tight;
 }

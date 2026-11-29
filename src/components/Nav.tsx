@@ -23,13 +23,13 @@ export function Nav({ inboxCount }: { inboxCount: number }) {
           <Link
             key={l.href}
             href={l.href}
-            className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap ${
+            className={`flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap ${
               active ? "bg-accent-soft font-medium text-accent" : "text-ink hover:bg-bg"
             }`}
           >
             {l.label}
             {l.href === "/inbox" && inboxCount > 0 && (
-              <span className="rounded-full bg-accent px-2 text-xs font-semibold text-white">{inboxCount}</span>
+              <span className="rounded-full bg-accent px-2 text-xs font-semibold text-on-accent">{inboxCount}</span>
             )}
           </Link>
         );

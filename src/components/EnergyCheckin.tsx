@@ -21,7 +21,7 @@ export function EnergyCheckin({ current }: { current: string | null }) {
             disabled={pending}
             onClick={() => start(() => checkIn(l.key))}
             className={`px-3 py-1.5 text-sm ${
-              current === l.key ? "bg-accent text-white" : "bg-panel hover:bg-bg"
+              current === l.key ? "bg-accent text-on-accent" : "bg-panel hover:bg-bg"
             }`}
           >
             {l.label}

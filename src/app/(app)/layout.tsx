@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen md:flex">
       <aside className="border-b border-line bg-panel md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-4 py-3 md:block md:px-5 md:py-6">
-          <div className="text-lg font-semibold tracking-tight">Priorities</div>
+          <div className="wordmark">Priorities</div>
           <form action={signOutAction} className="md:hidden">
             {!devBypass && <button className="text-xs text-muted">Sign out</button>}
           </form>
