@@ -10,6 +10,14 @@ const FEEDS: { calendar: CalendarSource; env: string }[] = [
   { calendar: "work", env: "CALENDAR_ICS_WORK" },
 ];
 
+/** An env var may hold several links (one per calendar), separated by spaces, commas or new lines. */
+export function feedUrls(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(/[\s,]+/)
+    .map((u) => u.trim().replace(/^webcal:\/\//i, "https://"))
+    .filter((u) => /^https?:\/\//i.test(u));
+}
+
 export function icsConfigured(): boolean {
   return FEEDS.some((f) => !!process.env[f.env]);
 }
@@ -136,21 +144,22 @@ export class IcsCalendarProvider implements CalendarProvider {
   readonly name = "Google Calendar (private iCal links)";
 
   async listEvents(days: string[]): Promise<CalendarEvent[]> {
+    const jobs = FEEDS.flatMap(({ calendar, env }) => feedUrls(process.env[env]).map((url, i) => ({ calendar, env, url, i })));
     const results = await Promise.all(
-      FEEDS.map(async ({ calendar, env }) => {
-        const url = process.env[env];
-        if (!url) return [];
+      jobs.map(async ({ calendar, env, url, i }) => {
         try {
           // Cached for 5 minutes so page loads stay fast.
           const res = await fetch(url, { next: { revalidate: 300 } });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return parseIcs(await res.text(), calendar, days);
         } catch (err) {
-          console.error(`[calendar] could not load ${env}:`, err instanceof Error ? err.message : err);
+          console.error(`[calendar] could not load ${env} #${i + 1}:`, err instanceof Error ? err.message : err);
           return [];
         }
       }),
     );
-    return results.flat();
+    // The same event can appear on two calendars (e.g. an invite); show it once.
+    const seen = new Set<string>();
+    return results.flat().filter((e) => (seen.has(e.id) ? false : (seen.add(e.id), true)));
   }
 }
