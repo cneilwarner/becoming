@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Today" },
-  { href: "/plan", label: "Plan" },
+  { href: "/", label: "Plan" },
   { href: "/readings", label: "Readings" },
   { href: "/goals", label: "Goals" },
   { href: "/routines", label: "Routines" },
@@ -28,7 +27,7 @@ export function Nav({ triageCount }: { triageCount: number }) {
             }`}
           >
             {l.label}
-            {l.href === "/plan" && triageCount > 0 && (
+            {l.href === "/" && triageCount > 0 && (
               <span className="ml-1.5 align-[1px] text-xs font-semibold text-accent" aria-label={`${triageCount} in triage`}>
                 {triageCount}
               </span>

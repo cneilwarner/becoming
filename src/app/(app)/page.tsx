@@ -1,172 +1,201 @@
-import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { addDays, fmtDay, fmtTime, minutesOf, todayStr } from "@/lib/dates";
-import { buildDays, getSettings } from "@/lib/planner";
-import { fmtHours, suggestMoves, type Size } from "@/lib/capacity";
-import { CALENDAR_LABEL } from "@/lib/services/calendar";
-import { CapacityBar, Empty, Warnings } from "@/components/bits";
-import { ItemRow } from "@/components/ItemRow";
-import { EnergyCheckin } from "@/components/EnergyCheckin";
-import { SuggestedMoves } from "@/components/SuggestedMoves";
-import { AnchorToggle, QuotaStatus } from "@/components/RoutineToggles";
+import { addDays, fmtTime, minutesOf, nowMinutes, todayStr, weekStart } from "@/lib/dates";
+import { buildWeek, getSettings, type ItemWithArea } from "@/lib/planner";
+import { itemPoints } from "@/lib/capacity";
+import { startBy } from "@/lib/startBy";
+import { getCalendarProvider, type CalendarEvent } from "@/lib/services/calendar";
+import {
+  bucketOf,
+  dayMonth,
+  dow3,
+  eventGroup,
+  freeToday,
+  groupOf,
+  monthDay,
+  shortTime,
+  statusLine,
+  tileNote,
+  type Group,
+} from "@/lib/planView";
+import { PlanBoard, type PlanEvent, type PlanRow, type PlanTile, type TodayCard } from "@/components/PlanBoard";
 
-export default async function TodayPage() {
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** How many weeks after this one Coming up lists, before "Later". */
+const WEEKS_SHOWN = 4;
+
+/** "part 1 of 2" labels for items split across days, numbered in day order. */
+async function partLabels(items: { id: string; partOf: string | null; points: number | null }[]): Promise<Map<string, string>> {
+  const roots = [...new Set(items.filter((i) => i.partOf || i.points !== null).map((i) => i.partOf ?? i.id))];
+  if (!roots.length) return new Map();
+  const rows = await prisma.item.findMany({
+    where: { OR: [{ id: { in: roots } }, { partOf: { in: roots } }], status: { in: ["active", "done"] } },
+    select: { id: true, partOf: true, scheduledDay: true, createdAt: true },
+  });
+  const out = new Map<string, string>();
+  for (const root of roots) {
+    const g = rows
+      .filter((r) => (r.partOf ?? r.id) === root)
+      .sort((a, b) => (a.scheduledDay ?? "9999").localeCompare(b.scheduledDay ?? "9999") || a.createdAt.getTime() - b.createdAt.getTime());
+    if (g.length > 1) g.forEach((r, n) => out.set(r.id, `part ${n + 1} of ${g.length}`));
+  }
+  return out;
+}
+
+/** One-off events of a later week, with multi-day all-day events shown once ("Thu–Sat"). */
+function weekEvents(events: CalendarEvent[]): PlanEvent[] {
+  const timed = events.filter((e) => !e.allDay);
+  const allDay = new Map<string, CalendarEvent[]>();
+  for (const e of events.filter((e) => e.allDay)) allDay.set(e.title, [...(allDay.get(e.title) ?? []), e]);
+  const out: (PlanEvent & { sort: string })[] = [];
+  for (const [title, list] of allDay) {
+    const days = [...new Set(list.map((e) => e.day))].sort();
+    const when = days.length > 1 ? `${dow3(days[0])}–${dow3(days[days.length - 1])}` : dow3(days[0]);
+    out.push({ id: list[0].id, time: when, title: `${title}, all day`, group: null, sort: `${days[0]} 00:00` });
+  }
+  for (const e of timed) {
+    out.push({ id: e.id, time: `${dow3(e.day)} ${shortTime(e.start)}`, title: e.title, group: eventGroup(e), sort: `${e.day} ${e.start}` });
+  }
+  return out.sort((a, b) => a.sort.localeCompare(b.sort)).map((e) => ({ id: e.id, time: e.time, title: e.title, group: e.group }));
+}
+
+export default async function PlanPage() {
   const today = todayStr();
-  const settings = await getSettings();
-  const days = await buildDays(Array.from({ length: 8 }, (_, i) => addDays(today, i)), today);
-  const plan = days[0];
-  const missedToday = await prisma.routineLog.findMany({ where: { day: today, status: "missed" } });
-  const dueSoon = await prisma.item.findMany({
-    where: {
-      status: "active",
-      deadline: { lte: addDays(today, 7) },
-      OR: [{ scheduledDay: null }, { scheduledDay: { not: today } }],
-    },
-    include: { area: true },
-    orderBy: { deadline: "asc" },
+  const weekSun = weekStart(today);
+  const sat = addDays(weekSun, 6);
+  const laterDays = Array.from({ length: 7 * WEEKS_SHOWN }, (_, n) => addDays(weekSun, 7 + n));
+
+  const [settings, days, open, future] = await Promise.all([
+    getSettings(),
+    buildWeek(weekSun, today),
+    prisma.item.findMany({
+      where: {
+        status: { in: ["inbox", "active"] },
+        OR: [{ scheduledDay: null }, { scheduledDay: { lt: weekSun } }, { scheduledDay: { gt: sat } }],
+      },
+      include: { area: true },
+      orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    }),
+    getCalendarProvider().listEvents(laterDays),
+  ]);
+
+  const parts = await partLabels([...days.flatMap((d) => d.items), ...open]);
+  const tile = (i: ItemWithArea): PlanTile => {
+    const note = tileNote(i, today);
+    const part = parts.get(i.id);
+    return {
+      id: i.id,
+      title: i.title,
+      group: groupOf(i.area),
+      note: [note?.text, part].filter(Boolean).join(" · ") || null,
+      warn: !!note?.warn,
+      done: i.status === "done",
+      triage: i.status === "inbox",
+    };
+  };
+
+  const wakingMinutes = settings.wakingHours * 60;
+  const dayRows: PlanRow[] = days.map((d) => {
+    const load: Partial<Record<Group, number>> = {};
+    for (const e of d.events.filter((e) => !e.allDay)) {
+      const g = eventGroup(e);
+      load[g] = (load[g] ?? 0) + minutesOf(e.end) - minutesOf(e.start);
+    }
+    for (const i of d.items) {
+      const g = groupOf(i.area);
+      load[g] = (load[g] ?? 0) + itemPoints(i, settings);
+    }
+    const events = [...d.events]
+      .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.localeCompare(b.start))
+      .map((e) =>
+        e.allDay
+          ? { id: e.id, time: "", title: `${e.title}, all day`, group: null }
+          : { id: e.id, time: shortTime(e.start), title: e.title, group: eventGroup(e) },
+      );
+    return {
+      key: `day:${d.day}`,
+      target: { day: d.day },
+      label: dow3(d.day),
+      sub: d.isToday ? "Today" : dayMonth(d.day),
+      today: d.isToday,
+      load,
+      events,
+      tiles: d.items.map(tile),
+      empty: "Nothing planned",
+    };
   });
 
-  const active = plan.items.filter((i) => i.status === "active");
-  const overBy = plan.capacity.used - plan.capacity.budget;
-  const moves =
-    plan.energy === "low" && overBy > 0
-      ? suggestMoves(
-          active.map((i) => ({ id: i.id, title: i.title, size: i.size as Size, minutes: i.minutes, points: i.points, isWork: i.area.isWork, deadline: i.deadline })),
-          overBy,
-          days.slice(1).map((d) => ({ day: d.day, remaining: d.capacity.remaining })),
-          settings,
-        )
-      : [];
+  const buckets = open.map((i) => ({ i, b: bucketOf({ ...i, startBy: i.size === "L" ? startBy(i) : null }, weekSun, WEEKS_SHOWN) }));
+  const inBucket = (test: (b: (typeof buckets)[number]["b"]) => boolean) => buckets.filter((x) => test(x.b)).map((x) => x.i);
 
-  const timed = plan.events.filter((e) => !e.allDay).sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
-  const allDay = plan.events.filter((e) => e.allDay);
+  const thisWeek = inBucket((b) => b.kind === "thisWeek");
+  dayRows.push({
+    key: "thisWeek",
+    target: { week: weekSun },
+    label: "No day yet",
+    sub: "due this week",
+    soft: true,
+    events: [],
+    tiles: thisWeek.map(tile),
+    empty: "",
+  });
+
+  const ahead: PlanRow[] = Array.from({ length: WEEKS_SHOWN }, (_, n) => {
+    const sun = addDays(weekSun, 7 * (n + 1));
+    const evs = future.filter((e) => e.day >= sun && e.day <= addDays(sun, 6) && !e.recurring);
+    return {
+      key: `week:${sun}`,
+      target: { week: sun },
+      label: n === 0 ? "Next week" : `Week of ${monthDay(sun)}`,
+      sub: n === 0 ? `Week of ${monthDay(sun)}` : "",
+      events: weekEvents(evs),
+      tiles: inBucket((b) => b.kind === "week" && b.week === sun).map(tile),
+      empty: "Nothing due",
+      wide: true,
+    };
+  });
+  const later = inBucket((b) => b.kind === "later");
+  if (later.length) ahead.push({ key: "later", target: null, label: "Later", sub: "", events: [], tiles: later.map(tile), empty: "", wide: true });
+  ahead.push({ key: "noDate", target: { noDate: true }, label: "No date", sub: "", events: [], tiles: inBucket((b) => b.kind === "noDate").map(tile), empty: "", wide: true });
+
+  const status = statusLine(
+    days.map((d) => {
+      const meetings = d.events.filter((e) => !e.allDay).reduce((n, e) => n + minutesOf(e.end) - minutesOf(e.start), 0);
+      const items = d.items.reduce((n, i) => n + itemPoints(i, settings), 0);
+      const openMin = d.items.filter((i) => i.status === "active").reduce((n, i) => n + itemPoints(i, settings), 0);
+      return { day: d.day, booked: meetings + items, open: openMin, room: d.capacity.budget };
+    }),
+    thisWeek.reduce((n, i) => n + itemPoints(i, settings), 0),
+    today,
+  );
+
+  const now = nowMinutes();
+  const td = days.find((d) => d.isToday)!;
+  const kept = await prisma.routineLog.findMany({ where: { day: today, status: "kept" }, select: { routineId: true } });
+  const timedToday = td.events.filter((e) => !e.allDay).sort((a, b) => a.start.localeCompare(b.start));
+  const todayCard: TodayCard = {
+    day: today,
+    label: `${DAY_NAMES[new Date(`${today}T12:00:00Z`).getUTCDay()]} ${dayMonth(today)}`,
+    energy: td.energy,
+    tiles: td.items.map(tile),
+    routines: td.anchors.map((r) => ({ id: r.id, name: r.name, kept: kept.some((k) => k.routineId === r.id) })),
+    free: freeToday(now, minutesOf(settings.hardStop), timedToday.map((e) => ({ start: minutesOf(e.start), end: minutesOf(e.end) }))),
+    stop: fmtTime(settings.hardStop),
+    events: [
+      ...td.events.filter((e) => e.allDay).map((e) => ({ id: e.id, time: "", title: `${e.title}, all day`, past: false })),
+      ...timedToday.map((e) => ({ id: e.id, time: shortTime(e.start), title: e.title, past: minutesOf(e.end) <= now })),
+    ],
+  };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="text-sm text-muted">Today</div>
-          <h1 className="h1">{fmtDay(today)}</h1>
-        </div>
-        <EnergyCheckin current={plan.energy} />
-      </header>
-
-      {moves.length > 0 && <SuggestedMoves moves={moves.map((m) => ({ id: m.item.id, title: m.item.title, to: m.to }))} overBy={overBy} />}
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <section className="space-y-6">
-          <div className="card card-focus p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="h2">Today&apos;s items</h2>
-              <div className="w-40">
-                <CapacityBar used={plan.capacity.used} budget={plan.capacity.budget} />
-              </div>
-            </div>
-            <p className="mb-3 text-xs text-muted">
-              {fmtHours(plan.capacity.baseBudget)} awake
-              {plan.capacity.meetingDeduction > 0 && ` − ${fmtHours(plan.capacity.meetingDeduction)} of meetings`}
-              {plan.capacity.energyDeduction > 0 && ` − ${fmtHours(plan.capacity.energyDeduction)} for low energy`}
-              {" "}= {fmtHours(plan.capacity.budget)} for to-dos.
-            </p>
-            {plan.items.length ? (
-              <div className="divide-y divide-line">
-                {plan.items.map((i) => (
-                  <ItemRow key={i.id} item={i} />
-                ))}
-              </div>
-            ) : (
-              <Empty>
-                Nothing scheduled for today. Pull something in from the <Link href="/plan" className="underline">week planner</Link>, or enjoy the space.
-              </Empty>
-            )}
-            <div className="mt-3">
-              <Warnings warnings={plan.warnings} />
-            </div>
-          </div>
-
-          <div className="card p-5">
-            <h2 className="h2 mb-3">Due in the next 7 days</h2>
-            {dueSoon.length ? (
-              <div className="divide-y divide-line">
-                {dueSoon.map((i) => (
-                  <ItemRow key={i.id} item={i} showDay />
-                ))}
-              </div>
-            ) : (
-              <Empty>No other deadlines this week.</Empty>
-            )}
-          </div>
-        </section>
-
-        <aside className="space-y-6">
-          <div className="card card-tint p-5">
-            <h2 className="h2 mb-1">Day shape</h2>
-            <p className="mb-3 text-xs text-muted">Your calendar. Hard stop {fmtTime(settings.hardStop)}.</p>
-            {allDay.length === 0 && timed.length === 0 && <Empty>No meetings today.</Empty>}
-            {allDay.length > 0 && (
-              <ul className="mb-3 space-y-1">
-                {allDay.map((e) => (
-                  <li key={e.id} className="flex items-start gap-3 text-sm">
-                    <span className="w-16 shrink-0 pt-0.5 text-xs text-muted">All day</span>
-                    <div className={`min-w-0 flex-1 rounded-md border-l-2 bg-bg px-2 py-1 ${e.calendar === "work" ? "border-accent" : "border-muted"}`}>
-                      <div className="truncate">{e.title}</div>
-                      <div className="text-[11px] text-muted">{CALENDAR_LABEL[e.calendar]}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <ol className="space-y-1.5">
-              {timed.map((e) => (
-                <li key={e.id} className="flex items-start gap-3 text-sm">
-                  <span className="w-16 shrink-0 pt-0.5 text-xs tabular-nums text-muted">{fmtTime(e.start)}</span>
-                  <div className={`min-w-0 flex-1 rounded-md border-l-2 bg-bg px-2 py-1 ${e.calendar === "work" ? "border-accent" : "border-muted"}`}>
-                    <div className="truncate">{e.title}</div>
-                    <div className="text-[11px] text-muted">
-                      {CALENDAR_LABEL[e.calendar]} · until {fmtTime(e.end)}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="card p-5">
-            <h2 className="h2 mb-1">Routines today</h2>
-            <p className="mb-3 text-xs text-muted">Fit these in wherever they land. They count as done unless you tap one as skipped.</p>
-            {plan.anchors.length > 0 && (
-              <ul className="mb-4 space-y-1.5">
-                {plan.anchors.map((a) => (
-                  <li key={a.id} className="flex text-sm">
-                    <AnchorToggle
-                      routineId={a.id}
-                      day={today}
-                      label={a.name}
-                      sub={`${a.durationMin} min`}
-                      missed={missedToday.some((m) => m.routineId === a.id)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Weekly, placed today</h3>
-            {plan.quotas.length ? (
-              <ul className="space-y-2">
-                {plan.quotas.map((q) => (
-                  <li key={q.id} className="flex items-center justify-between gap-2 text-sm">
-                    <span>{q.routine.name}</span>
-                    <QuotaStatus id={q.id} status={q.status} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>
-                None placed today. Place exercise, cleaning and reading on the <Link href="/plan" className="underline">week planner</Link>.
-              </Empty>
-            )}
-          </div>
-        </aside>
-      </div>
-    </div>
+    <PlanBoard
+      today={todayCard}
+      weekSun={weekSun}
+      wakingMinutes={wakingMinutes}
+      status={status}
+      week={dayRows}
+      triage={inBucket((b) => b.kind === "triage").map(tile)}
+      ahead={ahead}
+    />
   );
 }

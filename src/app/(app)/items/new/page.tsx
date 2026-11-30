@@ -15,7 +15,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
         item={{ title: "", notes: null, areaId, size: "S", deadline: null, scheduledDay: null, horizon: "month", goalId: null, status: "active" }}
         areas={areas}
         goals={goals}
-        back="/plan"
+        back="/"
       />
     </div>
   );

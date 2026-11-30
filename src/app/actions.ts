@@ -319,6 +319,20 @@ export async function toggleAnchorMissed(routineId: string, day: string) {
   refresh();
 }
 
+/** Ticks a routine off for the day, or unticks it. */
+export async function toggleRoutineKept(routineId: string, day: string) {
+  await requireOwner();
+  const existing = await prisma.routineLog.findUnique({ where: { routineId_day: { routineId, day } } });
+  if (existing?.status === "kept") await prisma.routineLog.delete({ where: { id: existing.id } });
+  else
+    await prisma.routineLog.upsert({
+      where: { routineId_day: { routineId, day } },
+      update: { status: "kept" },
+      create: { routineId, day, status: "kept" },
+    });
+  refresh();
+}
+
 export async function placeQuota(routineId: string, day: string) {
   await requireOwner();
   await prisma.quotaPlacement.create({ data: { routineId, day, weekStart: weekStart(day) } });

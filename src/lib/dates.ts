@@ -97,3 +97,12 @@ export function fmtTime(hhmm: string): string {
 
 export const MONTH_NAMES = MONTHS;
 export const DOW_NAMES = DOW;
+
+/** Minutes since midnight right now, in the app timezone. */
+export function nowMinutes(now: Date = new Date(), tz: string = TZ): number {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(now)
+    .split(":")
+    .map(Number);
+  return h * 60 + m;
+}

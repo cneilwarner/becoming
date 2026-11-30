@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { quickAdd, setItemStatus } from "@/app/actions";
+import { checkIn, quickAdd, setItemStatus, toggleRoutineKept } from "@/app/actions";
 import { placeAllTriage, planItem, rebalanceWeek, restorePlan, type PlanTarget } from "@/app/planActions";
 import type { PlanUndo } from "@/lib/splitPieces";
 import { GROUPS, type Group } from "@/lib/planView";
@@ -42,9 +42,24 @@ export interface PlanRow {
   empty: string;
 }
 
+export interface TodayCard {
+  day: string;
+  /** "Sunday 29 Nov" */
+  label: string;
+  energy: string | null;
+  tiles: PlanTile[];
+  routines: { id: string; name: string; kept: boolean }[];
+  /** "About 2½ hours free" */
+  free: string;
+  /** "9pm" */
+  stop: string;
+  events: { id: string; time: string; title: string; past: boolean }[];
+}
+
 const BAR_ORDER: Group[] = ["work", "school", "vol", "life"];
 
 export function PlanBoard(props: {
+  today: TodayCard;
   weekSun: string;
   wakingMinutes: number;
   status: { fits: boolean; text: string };
@@ -123,6 +138,8 @@ export function PlanBoard(props: {
 
   return (
     <div className={`plan${pending ? " pl-busy" : ""}`}>
+      <Today t={props.today} />
+
       <div className="pl-head">
         <div>
           <h1 className="pl-h">This week</h1>
@@ -341,5 +358,125 @@ function AddTodo({ onAdded }: { onAdded: (text: string) => void }) {
         onChange={(e) => setText(e.target.value)}
       />
     </form>
+  );
+}
+
+const ENERGY = [
+  { key: "low", label: "Low" },
+  { key: "okay", label: "Okay" },
+  { key: "high", label: "High" },
+] as const;
+
+/** The one light card: what to do today, routines, free time and energy. */
+function Today({ t }: { t: TodayCard }) {
+  const [, start] = useTransition();
+  // Ticks show at once; the page catches up when the server answers.
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const [energy, setEnergy] = useState<string | null>(null);
+  const [seen, setSeen] = useState(t);
+  if (seen !== t) {
+    setSeen(t);
+    setTicked({});
+    setEnergy(null);
+  }
+  const level = energy ?? t.energy;
+  return (
+    <section aria-label="Today">
+      <div className="pl-head">
+        <div>
+          <h1 className="pl-h">Today</h1>
+          <div className="pl-date">{t.label}</div>
+        </div>
+        <div className="pl-acts">
+          <span className="pl-elab">Energy</span>
+          <div className="pl-seg" role="group" aria-label="Energy">
+            {ENERGY.map((l) => (
+              <button
+                key={l.key}
+                type="button"
+                aria-pressed={level === l.key}
+                className={level === l.key ? "on" : ""}
+                onClick={() => {
+                  setEnergy(l.key);
+                  start(async () => {
+                    await checkIn(l.key);
+                  });
+                }}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="pl-tbox">
+        <div>
+          <h2 className="pl-cap">To do today</h2>
+          <div className="pl-ticks">
+            {t.tiles.map((i) => {
+              const done = ticked[i.id] ?? i.done;
+              return (
+                <div key={i.id} className={`pl-todo pl-tick${done ? " done" : ""}`} style={{ ["--c" as string]: `var(--area-${i.group})` }} data-a={i.group}>
+                  <input
+                    type="checkbox"
+                    checked={done}
+                    aria-label={`Done: ${i.title}`}
+                    onChange={() => {
+                      setTicked((m) => ({ ...m, [i.id]: !done }));
+                      start(async () => {
+                        await setItemStatus(i.id, done ? "active" : "done");
+                      });
+                    }}
+                  />
+                  <Link href={`/items/${i.id}`} className="pl-nm">
+                    {i.title}
+                  </Link>
+                  {i.note && !done && <span className={`pl-note${i.warn ? " warn" : ""}`}>{i.note}</span>}
+                </div>
+              );
+            })}
+            {!t.tiles.length && <span className="pl-empty">Nothing on today. Drag something onto today&apos;s row below.</span>}
+          </div>
+          {t.routines.length > 0 && (
+            <div className="pl-rout">
+              <span className="pl-cap">Routines</span>
+              {t.routines.map((r) => {
+                const on = ticked[r.id] ?? r.kept;
+                return (
+                  <label key={r.id}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => {
+                        setTicked((m) => ({ ...m, [r.id]: !on }));
+                        start(async () => {
+                          await toggleRoutineKept(r.id, t.day);
+                        });
+                      }}
+                    />
+                    {r.name}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div>
+          <h2 className="pl-cap">Calendar</h2>
+          <div className="pl-free">{t.free}</div>
+          <div className="pl-evs">
+            {t.events.map((e) => (
+              <div key={e.id} className={`pl-ev${e.past ? " past" : ""}`}>
+                <span className="pl-tm">{e.time}</span>
+                <span className="pl-en" title={e.title}>
+                  {e.title}
+                </span>
+              </div>
+            ))}
+          </div>
+          {!t.free.startsWith("Past") && <div className="pl-until">until your {t.stop} stop</div>}
+        </div>
+      </div>
+    </section>
   );
 }

@@ -152,3 +152,23 @@ export function tileNote(
   const sameWeek = weekStart(i.deadline) === weekStart(today);
   return { text: sameWeek ? `Due ${DOW3[weekday(i.deadline)]}` : `Due ${DOW3[weekday(i.deadline)]} ${dm(i.deadline)}`, warn: false };
 }
+
+/** "2½", "1", "½" — hours rounded down to the half hour. */
+function halves(minutes: number): string {
+  const h = Math.floor(minutes / 30) / 2;
+  const whole = Math.floor(h);
+  return h - whole ? (whole ? `${whole}½` : "½") : `${whole}`;
+}
+
+/**
+ * Free time left today: from now until the hard stop, minus what's left of today's
+ * meetings in that window. Times are minutes since midnight.
+ */
+export function freeToday(now: number, stop: number, events: { start: number; end: number }[]): string {
+  if (now >= stop) return "Past your stop for today";
+  const busy = events.reduce((n, e) => n + Math.max(0, Math.min(e.end, stop) - Math.max(e.start, now)), 0);
+  const free = stop - now - busy;
+  if (free < 30) return "Less than half an hour free";
+  const h = halves(free);
+  return `About ${h} hour${h === "1" || h === "½" ? "" : "s"} free`;
+}

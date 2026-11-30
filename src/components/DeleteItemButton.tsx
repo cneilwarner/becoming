@@ -15,7 +15,7 @@ export function DeleteItemButton({ id }: { id: string }) {
       <button
         className="btn border-danger text-danger"
         disabled={pending}
-        onClick={() => start(async () => { await deleteItem(id); router.push("/plan"); })}
+        onClick={() => start(async () => { await deleteItem(id); router.push("/"); })}
       >
         Yes, delete
       </button>

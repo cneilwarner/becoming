@@ -34,7 +34,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <span className="text-accent" aria-hidden>→</span>
         </Link>
       )}
-      <ItemForm item={item} areas={areas} goals={goals} back="/plan" />
+      <ItemForm item={item} areas={areas} goals={goals} back="/" />
     </div>
   );
 }
