@@ -206,3 +206,98 @@ body {
 @media (max-width: 760px) {
   .plan .pl-tbox { padding: 18px; }
 }
+
+/* Goals: the two-year master plan (src/app/(app)/goals/page.tsx). */
+.goals { font-size: 16px; line-height: 1.55; }
+.goals .gl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.goals .gl-h1 { font-size: 36px; line-height: 1.08; letter-spacing: -.02em; font-weight: 700; margin: 0 0 8px; }
+.goals .gl-lede { color: var(--soft); margin: 0; max-width: 60ch; }
+.goals .gl-toggle { display: inline-flex; align-items: center; gap: 10px; background: none; border: 1px solid var(--line); color: var(--soft); border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.goals .gl-toggle:hover { border-color: var(--muted); color: var(--ink); }
+.goals .gl-toggle i { width: 28px; height: 16px; border-radius: 9px; background: var(--line); position: relative; display: inline-block; }
+.goals .gl-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.goals .gl-toggle[aria-pressed="true"] i { background: var(--accent-soft); }
+.goals .gl-toggle[aria-pressed="true"] i::after { left: 14px; background: var(--accent); }
+.goals .gl-sci { display: none; font-size: 13.5px; line-height: 1.45; color: var(--accent); margin: 8px 0 0; }
+.goals .gl-sci b { font-weight: 600; }
+.goals.gl-science .gl-sci { display: block; }
+.goals .gl-focus { background: var(--panel); color: var(--ink); border-radius: 10px; padding: 24px 28px 10px; }
+.goals .gl-focus h2 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.goals .gl-sub { color: var(--muted); font-size: 14.5px; margin: 2px 0 0; }
+.goals .gl-focus .gl-sci { margin-bottom: 4px; }
+.goals .gl-step { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; padding: 14px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.goals .gl-focus .gl-step:first-of-type, .goals .gl-focus .gl-sub + .gl-sci + .gl-step { margin-top: 10px; }
+.goals .gl-g { font-weight: 600; font-size: 14.5px; }
+.goals .gl-what { font-weight: 600; font-size: 16.5px; line-height: 1.35; }
+.goals .gl-cue { color: var(--muted); font-size: 14.5px; line-height: 1.4; }
+.goals .gl-cue em { font-style: normal; color: var(--ink); }
+.goals .gl-map { margin-top: 40px; }
+.goals .gl-h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 4px; }
+.goals .gl-secsub { color: var(--muted); font-size: 14.5px; margin: 0 0 16px; }
+.goals .gl-scroll { overflow-x: auto; }
+.goals .gl-board { min-width: 760px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px 16px; }
+.goals .gl-axis, .goals .gl-lane { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; }
+.goals .gl-t { position: relative; height: 22px; font-size: 13px; color: var(--muted); }
+.goals .gl-t span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.goals .gl-t span.yr { font-weight: 600; color: var(--soft); }
+.goals .gl-lane { align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.goals .gl-lane.has-dl { padding-bottom: 24px; }
+.goals .gl-name { font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+.goals .gl-track { position: relative; height: 40px; }
+.goals .gl-grid { position: absolute; top: -9px; bottom: -9px; width: 1px; background: var(--line); }
+.goals .gl-ph { position: absolute; top: 6px; height: 28px; border-radius: 5px; background: var(--raise); color: var(--soft); font-size: 13px; line-height: 28px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goals .gl-ph.now { background: var(--accent-soft); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.goals .gl-ph.end { background: none; box-shadow: inset 0 0 0 1px var(--muted); color: var(--ink); font-weight: 600; }
+.goals .gl-dl { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--warn); }
+.goals .gl-dl span { position: absolute; bottom: -18px; left: 4px; font-size: 12.5px; color: var(--warn); white-space: nowrap; }
+.goals .gl-today { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--accent); }
+.goals .gl-note { color: var(--soft); font-size: 14.5px; margin: 12px 0 0; }
+.goals .gl-goal { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 40px; }
+.goals .gl-who h3 { font-size: 26px; line-height: 1.12; letter-spacing: -.02em; font-weight: 700; margin: 0 0 12px; }
+.goals .gl-idl { font-size: 13.5px; color: var(--muted); margin: 0 0 4px; }
+.goals .gl-id { font-size: 18px; line-height: 1.4; margin: 0; }
+.goals .gl-floor { margin-top: 22px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.goals .k { font-size: 13.5px; color: var(--muted); }
+.goals .gl-floor .v { font-weight: 600; font-size: 15.5px; line-height: 1.35; margin-top: 2px; }
+.goals .gl-contrast { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.goals .gl-contrast > div { background: var(--panel); padding: 14px 16px; }
+.goals .gl-contrast .k { margin-bottom: 4px; }
+.goals .gl-contrast p { margin: 0; font-size: 15px; line-height: 1.45; }
+.goals .gl-contrast .end p { font-weight: 500; }
+.goals .gl-guess { color: var(--warn); }
+.goals .gl-path { list-style: none; margin: 22px 0 0; padding: 0; }
+.goals .gl-path li { display: grid; grid-template-columns: 16px 84px minmax(0, 1fr); gap: 12px; padding: 8px 0; align-items: baseline; position: relative; }
+.goals .gl-path li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); transform: translateY(1px); }
+.goals .gl-path li::after { content: ""; position: absolute; left: 4px; top: 24px; bottom: -10px; width: 1.5px; background: var(--line); }
+.goals .gl-path li:last-child::after { display: none; }
+.goals .gl-path li.past::before { background: var(--faint); }
+.goals .gl-path li.past .m { color: var(--muted); }
+.goals .gl-path li.cur::before { background: var(--accent); border-color: var(--accent); }
+.goals .gl-path li.end::before { border-radius: 2px; border-color: var(--ink); background: var(--ink); }
+.goals .gl-path .d { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.goals .gl-path li.cur .d { color: var(--accent); font-weight: 600; }
+.goals .gl-path .m { font-size: 15.5px; line-height: 1.4; }
+.goals .gl-path li.cur .m, .goals .gl-path li.end .m { font-weight: 600; }
+.goals .gl-path .m small { display: block; font-size: 13.5px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+.goals .gl-path .m small.hard { color: var(--warn); font-weight: 500; }
+.goals .gl-woop { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+.goals .gl-woop > div { border-top: 1px solid var(--line); padding-top: 12px; }
+.goals .gl-woop .k { margin-bottom: 4px; }
+.goals .gl-woop p { margin: 0; font-size: 15px; line-height: 1.45; }
+.goals .gl-woop .plan p { font-weight: 500; }
+.goals .gl-assume { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14.5px; }
+.goals .gl-assume h2 { font-size: 18px; font-weight: 700; margin: 0 0 8px; color: var(--ink); }
+.goals .gl-assume p { margin: 0 0 10px; }
+.goals .gl-assume ul { margin: 0; padding-left: 18px; columns: 2; column-gap: 40px; list-style: disc; }
+.goals .gl-assume li { margin-bottom: 6px; break-inside: avoid; }
+.goals .gl-refs { margin-top: 18px; color: var(--muted); font-size: 13.5px; }
+@media (max-width: 860px) {
+  .goals .gl-goal { grid-template-columns: 1fr; gap: 20px; }
+  .goals .gl-step { grid-template-columns: 1fr; gap: 4px; }
+  .goals .gl-assume ul { columns: 1; }
+}
+@media (max-width: 560px) {
+  .goals .gl-contrast, .goals .gl-woop { grid-template-columns: 1fr; }
+  .goals .gl-h1 { font-size: 30px; }
+  .goals .gl-focus { padding: 20px 18px 6px; }
+}
