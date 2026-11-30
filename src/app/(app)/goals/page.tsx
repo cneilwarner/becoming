@@ -4,11 +4,12 @@ import { getSettings, neglectedGoals } from "@/lib/planner";
 import { MilestoneRow } from "@/components/MilestoneRow";
 import { addMilestone, saveGoal } from "@/app/actions";
 import { ItemRow } from "@/components/ItemRow";
+import { onePerItem } from "@/lib/splitPieces";
 
 export default async function GoalsPage() {
   const today = todayStr();
   const settings = await getSettings();
-  const [goals, neglected] = await Promise.all([
+  const [rawGoals, neglected] = await Promise.all([
     prisma.goal.findMany({
       include: {
         milestones: { orderBy: { quarter: "asc" } },
@@ -18,6 +19,8 @@ export default async function GoalsPage() {
     }),
     neglectedGoals(today),
   ]);
+  // A split item's pieces are one to-do here.
+  const goals = rawGoals.map((g) => ({ ...g, items: onePerItem(g.items) }));
   const thisQ = quarterOf(today);
   const nextQ = quarterOf(addDays(today, 92));
 

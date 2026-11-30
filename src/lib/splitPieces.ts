@@ -82,3 +82,14 @@ export async function mergePiecesOnDay(day: string, fullPoints: (i: Item) => num
     await prisma.item.deleteMany({ where: { id: { in: g.filter((r) => r !== keep).map((r) => r.id) } } });
   }
 }
+
+/** One row per to-do: the pieces of a split item collapse into the first one listed. */
+export function onePerItem<T extends { id: string; partOf: string | null }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((i) => {
+    const root = i.partOf ?? i.id;
+    if (seen.has(root)) return false;
+    seen.add(root);
+    return true;
+  });
+}
