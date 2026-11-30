@@ -72,7 +72,8 @@ export async function GET(req: Request) {
     select: { sourceRef: true },
   });
   const ids = [...new Set(rows.map((r) => r.sourceRef!.split(":")[1]))];
-  return Response.json({ meetingIds: ids });
+  // version: which commit is live, so a deploy can be confirmed from outside.
+  return Response.json({ meetingIds: ids, version: process.env.VERCEL_GIT_COMMIT_SHA ?? null });
 }
 
 export async function POST(req: Request) {
