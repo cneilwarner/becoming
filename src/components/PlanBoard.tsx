@@ -6,6 +6,7 @@ import { checkIn, quickAdd, setItemStatus, toggleRoutineKept } from "@/app/actio
 import { placeAllTriage, planItem, rebalanceWeek, restorePlan, type PlanTarget } from "@/app/planActions";
 import type { PlanUndo } from "@/lib/splitPieces";
 import { GROUPS, type Group } from "@/lib/planView";
+import { fmtHours } from "@/lib/capacity";
 
 export interface PlanTile {
   id: string;
@@ -37,6 +38,8 @@ export interface PlanRow {
   wide?: boolean;
   /** Minutes booked per group, for the hours bar. Rows without it have no bar. */
   load?: Partial<Record<Group, number>>;
+  /** Minutes booked past what the day can hold. */
+  over?: number;
   events: PlanEvent[];
   tiles: PlanTile[];
   empty: string;
@@ -282,12 +285,13 @@ function Row({
         <span className="pl-dn">{row.label}</span>
         {row.sub && <span className="pl-dd">{row.sub}</span>}
         {row.load && (
-          <div className="pl-meter" title={hoursTitle(row.load)}>
+          <div className={`pl-meter${row.over ? " over" : ""}`} title={hoursTitle(row.load)}>
             {BAR_ORDER.filter((g) => row.load![g] && shown(g)).map((g) => (
               <i key={g} style={{ width: `${Math.min(100, (row.load![g]! / wakingMinutes) * 100)}%`, background: `var(--area-${g})` }} />
             ))}
           </div>
         )}
+        {!!row.over && <span className="pl-overnote">Over by {fmtHours(row.over)}</span>}
       </div>
       <div className="pl-evs">
         {row.events.filter((e) => shown(e.group)).map((e) => (

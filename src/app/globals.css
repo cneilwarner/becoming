@@ -143,6 +143,9 @@ body {
 .plan .today .pl-dd { color: var(--ink); }
 .plan .pl-meter { display: flex; height: 7px; width: 100%; border-radius: 3px; background: var(--bg); overflow: hidden; margin-top: 12px; }
 .plan .pl-meter i { display: block; height: 100%; }
+.plan .pl-meter { position: relative; }
+.plan .pl-meter.over::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 5px; background: var(--warn); }
+.plan .pl-overnote { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--warn); }
 .plan .pl-evs { display: grid; gap: 7px; }
 .plan .pl-ev { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; font-size: 13.5px; color: var(--soft); }
 .plan .wide .pl-ev { grid-template-columns: 72px minmax(0, 1fr); }

@@ -124,6 +124,7 @@ export default async function PlanPage() {
       sub: d.isToday ? "Today" : dayMonth(d.day),
       today: d.isToday,
       load,
+      over: !d.isPast && d.capacity.used > d.capacity.budget ? d.capacity.used - d.capacity.budget : 0,
       events,
       tiles: d.items.map(tile),
       empty: "Nothing planned",
