@@ -378,6 +378,19 @@ const ENERGY = [
   { key: "high", label: "High" },
 ] as const;
 
+/** A calendar hold with no real name ("Busy"), shown quieter than meetings. */
+const isBusy = (title: string) => /^\(?busy\)?$/i.test(title.trim());
+
+/** "10–12", "9:45–10:30": clock times without a.m./p.m., which the strip already shows. */
+function span2(a: number, b: number): string {
+  const f = (m: number) => {
+    const h = Math.floor(m / 60) % 12 || 12;
+    const mm = m % 60;
+    return mm ? `${h}:${String(mm).padStart(2, "0")}` : `${h}`;
+  };
+  return `${f(a)}–${f(b)}`;
+}
+
 /** The one light card: what's left of today, the to-dos, and the daily basics. */
 function Today({ t }: { t: TodayCard }) {
   const [, start] = useTransition();
@@ -430,17 +443,25 @@ function Today({ t }: { t: TodayCard }) {
         {t.free ? (
           <>
             <h2 className="pl-cap">Rest of today · {t.free}</h2>
-            <div className="pl-strip" role="img" aria-label={`From now to your ${t.hardStop} stop: ${t.events.map((e) => e.title).join(", ") || "no meetings"}`}>
+            <div className="pl-strip" aria-hidden="true">
               {t.events.map((e) => (
-                <span key={e.id} className="pl-block" style={{ left: at(e.start), width: `calc(${at(e.end)} - ${at(e.start)})` }} title={e.title}>
-                  {e.title}
-                </span>
+                <span key={e.id} className={`pl-block${isBusy(e.title) ? " busy" : ""}`} style={{ left: at(e.start), width: `calc(${at(e.end)} - ${at(e.start)})` }} />
               ))}
             </div>
             <div className="pl-axis">
               <span>now {t.nowLabel}</span>
               <span>{t.stopLabel} stop</span>
             </div>
+            {t.events.length > 0 && (
+              <ul className="pl-agenda">
+                {t.events.map((e) => (
+                  <li key={e.id} className={isBusy(e.title) ? "busy" : ""}>
+                    <span className="pl-at">{span2(e.start, e.end)}</span>
+                    <span>{e.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         ) : (
           <h2 className="pl-cap">Past your {t.hardStop} stop</h2>
