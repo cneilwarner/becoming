@@ -38,7 +38,7 @@ async function partLabels(items: { id: string; partOf: string | null; points: nu
     const g = rows
       .filter((r) => (r.partOf ?? r.id) === root)
       .sort((a, b) => (a.scheduledDay ?? "9999").localeCompare(b.scheduledDay ?? "9999") || a.createdAt.getTime() - b.createdAt.getTime());
-    if (g.length > 1) g.forEach((r, n) => out.set(r.id, `part ${n + 1} of ${g.length}`));
+    if (g.length > 1) g.forEach((r, n) => out.set(r.id, `${n + 1} of ${g.length}`));
   }
   return out;
 }
