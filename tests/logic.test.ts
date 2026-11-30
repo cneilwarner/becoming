@@ -62,6 +62,17 @@ describe("capacity", () => {
     expect(kinds.filter((k) => k === "collision")).toHaveLength(2);
     expect(kinds).toContain("overbudget");
   });
+  it("holds 8 hours of work on a work day, with work meetings and to-dos inside it", () => {
+    const W = { ...S, workHours: 8 };
+    const work = (id: string, size: "M" | "L") => ({ id, title: id, size, isWork: true, deadline: null });
+    const c = dayCapacity({ weekday: 1, isWorkDay: true, meetingHours: 3, workMeetingHours: 2, energy: null, items: [work("a", "M")] }, W);
+    expect(c.budget).toBe(960 - 60 - 480); // 1h other meeting, 8h work block
+    expect(c.used).toBe(0); // 4h of work fits in the 6h left of the block
+    const full = dayCapacity({ weekday: 1, isWorkDay: true, meetingHours: 2, workMeetingHours: 2, energy: null, items: [work("a", "L"), work("b", "M")] }, W);
+    expect(full.used).toBe(480 + 240 - 360);
+    const off = dayCapacity({ weekday: 0, isWorkDay: false, meetingHours: 0, energy: null, items: [] }, W);
+    expect(off.budget).toBe(960);
+  });
   it("flags day-job work on a day off", () => {
     const c = dayCapacity(
       { weekday: 6, isWorkDay: false, meetingHours: 0, energy: null, items: [{ ...L("deck"), isWork: true }] },

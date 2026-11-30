@@ -59,6 +59,7 @@ export default async function SettingsPage() {
         <section className="card grid gap-4 p-5 sm:grid-cols-4">
           <h2 className="h2 sm:col-span-4">Daily hours</h2>
           <Field label="Waking hours" hint="Each day's bar on Plan is out of this. Meetings count hour for hour."><input type="number" step="0.5" name="wakingHours" defaultValue={s.wakingHours} className="input" /></Field>
+          <Field label="Work hours on a work day" hint="Each work day always holds this much day-job work, even with nothing planned."><input type="number" step="0.5" name="workHours" defaultValue={s.workHours} className="input" /></Field>
           <Field label="Meeting-heavy day at" hint="Hours. An L item on such a day triggers a collision warning."><input type="number" step="0.5" name="heavyMeetingHours" defaultValue={s.heavyMeetingHours} className="input" /></Field>
           <Field label="Low-energy budget factor"><input type="number" step="0.1" min="0" max="1" name="lowEnergyFactor" defaultValue={s.lowEnergyFactor} className="input" /></Field>
           <Field label="Goal neglect alert after (days)"><input type="number" name="neglectDays" defaultValue={s.neglectDays} className="input" /></Field>

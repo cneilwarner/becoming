@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { addDays, fmtTime, minutesOf, nowMinutes, todayStr, weekStart } from "@/lib/dates";
+import { addDays, fmtTime, minutesOf, nowMinutes, todayStr, weekStart, weekday } from "@/lib/dates";
 import { buildWeek, getSettings, type ItemWithArea } from "@/lib/planner";
 import { itemPoints } from "@/lib/capacity";
 import { startBy } from "@/lib/startBy";
@@ -96,6 +96,7 @@ export default async function PlanPage() {
   };
 
   const wakingMinutes = settings.wakingHours * 60;
+  const loads = new Map<string, Partial<Record<Group, number>>>();
   const dayRows: PlanRow[] = days.map((d) => {
     const load: Partial<Record<Group, number>> = {};
     for (const e of d.events.filter((e) => !e.allDay)) {
@@ -106,6 +107,9 @@ export default async function PlanPage() {
       const g = groupOf(i.area);
       load[g] = (load[g] ?? 0) + itemPoints(i, settings);
     }
+    // A work day always holds the day job's hours, planned or not.
+    if (settings.workDays.includes(weekday(d.day))) load.work = Math.max(load.work ?? 0, settings.workHours * 60);
+    loads.set(d.day, load);
     const events = [...d.events]
       .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.localeCompare(b.start))
       .map((e) =>
@@ -160,12 +164,12 @@ export default async function PlanPage() {
   ahead.push({ key: "noDate", target: { noDate: true }, label: "No date", sub: "", events: [], tiles: inBucket((b) => b.kind === "noDate").map(tile), empty: "", wide: true });
 
   const status = statusLine(
-    days.map((d) => {
-      const meetings = d.events.filter((e) => !e.allDay).reduce((n, e) => n + minutesOf(e.end) - minutesOf(e.start), 0);
-      const items = d.items.reduce((n, i) => n + itemPoints(i, settings), 0);
-      const openMin = d.items.filter((i) => i.status === "active").reduce((n, i) => n + itemPoints(i, settings), 0);
-      return { day: d.day, booked: meetings + items, open: openMin, room: d.capacity.budget };
-    }),
+    days.map((d) => ({
+      day: d.day,
+      booked: Object.values(loads.get(d.day) ?? {}).reduce((n, m) => n + (m ?? 0), 0),
+      open: d.capacity.used,
+      room: d.capacity.budget,
+    })),
     thisWeek.reduce((n, i) => n + itemPoints(i, settings), 0),
     today,
   );

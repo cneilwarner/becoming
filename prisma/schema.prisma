@@ -163,6 +163,7 @@ model Settings {
   minutesS          Int     @default(90)
   minutesM          Int     @default(240)
   minutesL          Int     @default(480) // an L with no estimate of its own
+  workHours         Float   @default(8)
   wakingHours       Float   @default(16)
   // Older point-based settings, no longer used.
   pointsS           Int     @default(1)

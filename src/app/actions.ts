@@ -432,6 +432,7 @@ export async function saveSettings(fd: FormData) {
       hardStop: str(fd, "hardStop") ?? undefined,
       windDownEnd: str(fd, "windDownEnd") ?? undefined,
       wakingHours: num("wakingHours"),
+      workHours: num("workHours"),
       heavyMeetingHours: num("heavyMeetingHours"),
       lowEnergyFactor: num("lowEnergyFactor"),
       neglectDays: num("neglectDays"),

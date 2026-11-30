@@ -13,6 +13,8 @@ export interface CapacitySettings {
   wakingHours: number;
   heavyMeetingHours: number;
   lowEnergyFactor: number;
+  /** Hours of day-job work a work day always holds, planned or not. */
+  workHours?: number;
 }
 
 export interface DayItem {
@@ -31,6 +33,8 @@ export interface DayCapacityInput {
   weekday: number; // 0 = Sunday
   isWorkDay: boolean;
   meetingHours: number; // timed calendar events that day
+  /** The part of meetingHours that is day-job meetings. */
+  workMeetingHours?: number;
   energy: Energy | null;
   items: DayItem[];
 }
@@ -76,13 +80,23 @@ export function fmtHours(minutes: number): string {
   return `${h}h`;
 }
 
+/**
+ * A work day always holds the day job's hours (8 by default), whatever is planned.
+ * Work meetings and work to-dos fill that block first; only what goes past it takes
+ * more of the day. Other meetings and to-dos come out of the hours that are left.
+ */
 export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCapacity {
   const baseBudget = Math.round(s.wakingHours * 60);
   const meetingDeduction = Math.round(input.meetingHours * 60);
-  const afterMeetings = Math.max(0, baseBudget - meetingDeduction);
+  const floor = input.isWorkDay ? Math.round((s.workHours ?? 0) * 60) : 0;
+  const workMeetings = Math.min(meetingDeduction, Math.round((input.workMeetingHours ?? 0) * 60));
+  const workSlack = Math.max(0, floor - workMeetings);
+  const afterMeetings = Math.max(0, baseBudget - (meetingDeduction - workMeetings) - Math.max(floor, workMeetings));
   const budget = input.energy === "low" ? Math.floor(afterMeetings * s.lowEnergyFactor) : afterMeetings;
   const energyDeduction = afterMeetings - budget;
-  const used = input.items.reduce((sum, i) => sum + itemPoints(i, s), 0);
+  const workUsed = input.items.filter((i) => i.isWork).reduce((sum, i) => sum + itemPoints(i, s), 0);
+  const otherUsed = input.items.filter((i) => !i.isWork).reduce((sum, i) => sum + itemPoints(i, s), 0);
+  const used = otherUsed + Math.max(0, workUsed - workSlack);
   const heavyMeetings = input.meetingHours >= s.heavyMeetingHours;
 
   const warnings: Warning[] = [];
