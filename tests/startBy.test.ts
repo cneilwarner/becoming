@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byStartBy, startBy } from "../src/lib/startBy";
+import { byStartBy, startBy, earlyStart } from "../src/lib/startBy";
 
 describe("startBy", () => {
   it("starts large items two weeks ahead", () => {
@@ -16,5 +16,14 @@ describe("startBy", () => {
       { id: "medium", size: "M", deadline: "2026-12-06" },
     ];
     expect(byStartBy(items).map((i) => i.id)).toEqual(["large", "medium", "small", "none"]);
+  });
+});
+
+describe("own start day", () => {
+  it("starts an item on its own start day, whatever its size", () => {
+    const r = { size: "S", deadline: "2026-12-13", startOn: "2026-11-29" };
+    expect(startBy(r)).toBe("2026-11-29");
+    expect(earlyStart(r)).toBe("2026-11-29");
+    expect(earlyStart({ size: "S", deadline: "2026-12-13" })).toBeNull();
   });
 });

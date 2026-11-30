@@ -57,6 +57,7 @@ model Item {
   parts        Item[]    @relation("ItemParts")
   horizon      String    @default("later") // week | month | quarter | later
   scheduledDay String?
+  startOn      String? // start working on it from this day, whatever its size (e.g. catch-up readings)
   weekOf       String? // Sunday of the week it is planned for, when dragged onto a future week without a day
   repeatDays   Int? // repeating to-do: when done, the next one is due this many days later
   rolledFrom   String? // first day it was pinned to, once it rolls over unfinished

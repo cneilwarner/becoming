@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { addDays, fmtTime, minutesOf, nowMinutes, todayStr, weekStart, weekday } from "@/lib/dates";
 import { buildWeek, getSettings, type ItemWithArea } from "@/lib/planner";
 import { itemPoints } from "@/lib/capacity";
-import { startBy } from "@/lib/startBy";
+import { earlyStart } from "@/lib/startBy";
 import { getCalendarProvider, type CalendarEvent } from "@/lib/services/calendar";
 import {
   bucketOf,
@@ -131,7 +131,7 @@ export default async function PlanPage() {
     };
   });
 
-  const buckets = open.map((i) => ({ i, b: bucketOf({ ...i, startBy: i.size === "L" ? startBy(i) : null }, weekSun, WEEKS_SHOWN) }));
+  const buckets = open.map((i) => ({ i, b: bucketOf({ ...i, startBy: earlyStart(i) }, weekSun, WEEKS_SHOWN) }));
   const inBucket = (test: (b: (typeof buckets)[number]["b"]) => boolean) => buckets.filter((x) => test(x.b)).map((x) => x.i);
 
   const thisWeek = inBucket((b) => b.kind === "thisWeek");
