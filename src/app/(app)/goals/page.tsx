@@ -1,6 +1,5 @@
 import { todayStr } from "@/lib/dates";
 import {
-  ASSUMPTIONS,
   GOAL_PLANS,
   currentMilestone,
   currentPhase,
@@ -130,7 +129,7 @@ export default function GoalsPage() {
                 <div>
                   <div className="k">Now</div>
                   <p>
-                    <span className="gl-guess" title="My guess. Correct me.">{g.nowGuess}</span> {g.nowKnown}
+                    {g.nowGuess} {g.nowKnown}
                   </p>
                 </div>
                 <div className="end">
@@ -170,19 +169,10 @@ export default function GoalsPage() {
         );
       })}
 
-      <section className="gl-assume">
-        <h2>What I guessed about where you are</h2>
-        <p>Marked in amber above. Tell Claude what&apos;s wrong and the dates move with it.</p>
-        <ul>
-          {ASSUMPTIONS.map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-        </ul>
-        <div className="gl-refs">
-          Sources for the paths: Columbia Psychology postbac research requirements; APA/CGS April 15 offer resolution; Sean Ellis&apos;s 40%
-          product-market-fit survey; QueryTracker and agent guidance on sci-fi debut length.
-        </div>
-      </section>
+      <p className="gl-refs">
+        Sources for the paths: Columbia Psychology postbac research requirements; APA/CGS April 15 offer resolution; Sean Ellis&apos;s 40%
+        product-market-fit survey; QueryTracker and agent guidance on sci-fi debut length.
+      </p>
     </div>
   );
 }

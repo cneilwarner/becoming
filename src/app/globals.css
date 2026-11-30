@@ -264,7 +264,6 @@ body {
 .goals .gl-contrast .k { margin-bottom: 4px; }
 .goals .gl-contrast p { margin: 0; font-size: 15px; line-height: 1.45; }
 .goals .gl-contrast .end p { font-weight: 500; }
-.goals .gl-guess { color: var(--warn); }
 .goals .gl-path { list-style: none; margin: 22px 0 0; padding: 0; }
 .goals .gl-path li { display: grid; grid-template-columns: 16px 84px minmax(0, 1fr); gap: 12px; padding: 8px 0; align-items: baseline; position: relative; }
 .goals .gl-path li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); transform: translateY(1px); }
@@ -285,17 +284,11 @@ body {
 .goals .gl-woop .k { margin-bottom: 4px; }
 .goals .gl-woop p { margin: 0; font-size: 15px; line-height: 1.45; }
 .goals .gl-woop .plan p { font-weight: 500; }
-.goals .gl-assume { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14.5px; }
-.goals .gl-assume h2 { font-size: 18px; font-weight: 700; margin: 0 0 8px; color: var(--ink); }
-.goals .gl-assume p { margin: 0 0 10px; }
-.goals .gl-assume ul { margin: 0; padding-left: 18px; columns: 2; column-gap: 40px; list-style: disc; }
-.goals .gl-assume li { margin-bottom: 6px; break-inside: avoid; }
-.goals .gl-refs { margin-top: 18px; color: var(--muted); font-size: 13.5px; }
+.goals .gl-refs { margin: 56px 0 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
 @media (max-width: 860px) {
   .goals .gl-goal { grid-template-columns: 1fr; gap: 20px; }
   .goals .gl-step { grid-template-columns: 1fr; gap: 4px; }
-  .goals .gl-assume ul { columns: 1; }
-}
+  }
 @media (max-width: 560px) {
   .goals .gl-contrast, .goals .gl-woop { grid-template-columns: 1fr; }
   .goals .gl-h1 { font-size: 30px; }

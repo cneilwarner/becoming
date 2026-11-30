@@ -1,7 +1,6 @@
 // Neil's two-year master plan, December 2026 to December 2028.
 // Hand-written content, built on motivation science (WOOP, implementation
 // intentions, proximal subgoals, identity-based motivation, progress principle).
-// Guesses about where Neil starts are marked `guess` so the page can show them.
 
 export type Phase = { label: string; from: string; to: string; end?: boolean }; // months "YYYY-MM", `to` exclusive
 export type Deadline = { label: string; day: string }; // "YYYY-MM-DD"
@@ -20,7 +19,7 @@ export type GoalPlan = {
   title: string;
   identity: string;
   floor: string;
-  nowGuess: string; // shown in amber: a guess to correct
+  nowGuess: string; // where he starts (confirmed by Neil 2026-11-30)
   nowKnown?: string;
   end: string;
   milestones: Milestone[];
@@ -150,13 +149,6 @@ export const GOAL_PLANS: GoalPlan[] = [
       },
     ],
   },
-];
-
-export const ASSUMPTIONS = [
-  "Origin Social: the retention experiment from your first plan is shipped or close, and there's no PMF survey baseline yet.",
-  "Research: you're in Columbia's postbac psychology track (one class a term) and not yet in a lab. The postbac asks for two semesters of lab research, one of them for credit, about 10 hours a week.",
-  "Research: applying to PhD programs in fall 2027 for a fall 2028 start. Your first plan said “human-AI interaction”; your newer interests are the relational self. The plan assumes labs where the two meet.",
-  "Novel: you've queried an earlier book (your first plan said “a new round”) and the new sci-fi novel is in act one.",
 ];
 
 const monthIndex = (m: string) => {
