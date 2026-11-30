@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireOwner } from "@/auth";
-import { addDays, todayStr, weekday } from "@/lib/dates";
+import { addDays, minutesOf, nowMinutes, todayStr, weekday } from "@/lib/dates";
+import { freeMinutes } from "@/lib/planView";
+import type { DayPlan } from "@/lib/planner";
 import { buildWeek, getSettings, planningPool } from "@/lib/planner";
 import { fullMinutes, itemPoints } from "@/lib/capacity";
 import { byStartBy, startBy } from "@/lib/startBy";
@@ -11,6 +13,17 @@ import { autoPlace } from "@/lib/autoPlace";
 import { promotedHorizon, type Horizon } from "@/lib/horizon";
 import { areaGoalIds } from "@/lib/areaGoals";
 import { createPiece, emptyUndo, restoreUndo, rootOf, storedPoints, type PlanUndo } from "@/lib/splitPieces";
+
+/**
+ * Minutes a day can hold. Today only gets what's left of it: the time from now to the
+ * hard stop, minus meetings still ahead, so nothing is planned into hours already gone.
+ */
+function dayBudget(d: DayPlan, hardStop: string): number {
+  if (!d.isToday) return d.capacity.budget;
+  const now = nowMinutes();
+  const ahead = d.events.filter((e) => !e.allDay).map((e) => ({ start: minutesOf(e.start), end: minutesOf(e.end) }));
+  return Math.min(d.capacity.budget, freeMinutes(now, minutesOf(hardStop), ahead) ?? 0);
+}
 
 /**
  * Places every item that needs a slot this week (overdue, due this week, or large and
@@ -28,7 +41,7 @@ export async function autoPlaceWeek(monday: string, only?: Set<string>): Promise
   );
   const open = days
     .filter((d) => d.day >= today)
-    .map((d) => ({ day: d.day, remaining: d.capacity.budget - d.capacity.used, workDay: settings.workDays.includes(weekday(d.day)) }));
+    .map((d) => ({ day: d.day, remaining: dayBudget(d, settings.hardStop) - d.capacity.used, workDay: settings.workDays.includes(weekday(d.day)) }));
   const { placed, unplaced } = autoPlace(
     urgent.map((i) => ({
       id: i.id,
@@ -68,7 +81,7 @@ export async function autoPlaceWeek(monday: string, only?: Set<string>): Promise
  * move) is usually tied to that day. Items that no longer fit go back to Triage, so an
  * overfull week is visible. Returns what changed so the board can undo it.
  */
-export async function rebalanceWeek(monday: string): Promise<{ changed: number; leftOver: number; undo: PlanUndo }> {
+async function respreadWeek(monday: string): Promise<{ changed: number; leftOver: number; undo: PlanUndo }> {
   await requireOwner();
   const today = todayStr();
   const [settings, days] = await Promise.all([getSettings(), buildWeek(monday, today)]);
@@ -86,7 +99,7 @@ export async function rebalanceWeek(monday: string): Promise<{ changed: number; 
   const total = (lead: (typeof items)[number]) => groups.get(rootOf(lead))!.reduce((n, i) => n + pts(i), 0);
   const placeDays = open.map((d) => {
     const freed = items.filter((i) => i.scheduledDay === d.day).reduce((n, i) => n + pts(i), 0);
-    return { day: d.day, remaining: d.capacity.budget - d.capacity.used + freed, workDay: settings.workDays.includes(weekday(d.day)) };
+    return { day: d.day, remaining: dayBudget(d, settings.hardStop) - d.capacity.used + freed, workDay: settings.workDays.includes(weekday(d.day)) };
   });
   const { placed, unplaced } = autoPlace(
     leads.map((i) => ({
@@ -123,6 +136,22 @@ export async function rebalanceWeek(monday: string): Promise<{ changed: number; 
   const changed = undo.rows.length + undo.created.length + undo.removed.length;
   if (changed) revalidatePath("/", "layout");
   return { changed, leftOver: unplaced.length, undo };
+}
+
+/**
+ * Rebalance: re-spread what's already on the days left this week, then place what's
+ * due this week but has no day yet. Today only counts the time it has left.
+ */
+export async function rebalanceWeek(monday: string): Promise<{ changed: number; leftOver: number; undo: PlanUndo }> {
+  const spread = await respreadWeek(monday);
+  const placed = await autoPlaceWeek(monday);
+  // Undo replays rows in order, so the second step's rows go first and the originals win.
+  const undo: PlanUndo = {
+    rows: [...placed.undo.rows, ...spread.undo.rows],
+    created: [...spread.undo.created, ...placed.undo.created],
+    removed: [...spread.undo.removed, ...placed.undo.removed],
+  };
+  return { changed: spread.changed + placed.placed, leftOver: placed.leftOver, undo };
 }
 
 /** Undo an auto-place or rebalance. */

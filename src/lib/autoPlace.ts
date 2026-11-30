@@ -40,7 +40,34 @@ export interface Placement {
   parts?: { day: string; points: number }[];
 }
 
+/**
+ * Places items so the week comes out level: first with each day's room trimmed to the
+ * same share of what the week needs, so no day fills up while another sits empty; then
+ * anything left over gets the room that's really there.
+ */
 export function autoPlace(items: PlaceItem[], days: PlaceDay[]): { placed: Placement[]; unplaced: string[] } {
+  const need = items.reduce((n, i) => n + i.points, 0);
+  const free = days.reduce((n, d) => n + Math.max(0, d.remaining), 0);
+  if (!free || need >= free) return placeOnce(items, days);
+  const share = Math.min(1, (need / free) * 1.25);
+  // In the level pass, an item only splits when it would anyway (started early or overdue);
+  // otherwise it waits for the second pass and goes on one day whole.
+  const overdue = (i: PlaceItem) => !!i.deadline && !!days.length && i.deadline < days[0].day;
+  const firstItems = items.map((i) => (i.splittable && !i.startBy && !overdue(i) ? { ...i, splittable: false } : i));
+  const first = placeOnce(firstItems, days.map((d) => ({ ...d, remaining: Math.floor(Math.max(0, d.remaining) * share) })));
+  if (!first.unplaced.length) return first;
+  const used = new Map<string, number>();
+  for (const p of first.placed) {
+    for (const part of p.parts ?? [{ day: p.day, points: items.find((i) => i.id === p.id)!.points }]) used.set(part.day, (used.get(part.day) ?? 0) + part.points);
+  }
+  const second = placeOnce(
+    items.filter((i) => first.unplaced.includes(i.id)),
+    days.map((d) => ({ ...d, remaining: d.remaining - (used.get(d.day) ?? 0) })),
+  );
+  return { placed: [...first.placed, ...second.placed], unplaced: second.unplaced };
+}
+
+function placeOnce(items: PlaceItem[], days: PlaceDay[]): { placed: Placement[]; unplaced: string[] } {
   const room = new Map(days.map((d) => [d.day, d.remaining]));
   const placed: Placement[] = [];
   const unplaced: string[] = [];

@@ -103,3 +103,17 @@ describe("autoPlace splitting large items", () => {
     expect(autoPlace([{ id: "M", points: 9, deadline: null, isWork: false }], week).unplaced).toEqual(["M"]);
   });
 });
+
+describe("autoPlace levels the week", () => {
+  it("doesn't fill one day while another sits empty", () => {
+    const days = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"].map((day) => ({ day, remaining: 600, workDay: true }));
+    const items = ["a", "b", "c", "d"].map((id) => ({ id, points: 120, deadline: "2026-12-05", isWork: false }));
+    const r = autoPlace(items, days);
+    expect(new Set(r.placed.map((p) => p.day)).size).toBe(4);
+  });
+  it("puts nothing on a day with no room left, like late tonight", () => {
+    const days = [{ day: "2026-11-29", remaining: 0, workDay: false }, { day: "2026-11-30", remaining: 600, workDay: true }];
+    const r = autoPlace([{ id: "x", points: 60, deadline: "2026-11-25", isWork: false }], days);
+    expect(r.placed).toEqual([{ id: "x", day: "2026-11-30" }]);
+  });
+});
