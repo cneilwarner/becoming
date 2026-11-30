@@ -7,7 +7,7 @@ import { addDays, minutesOf, nowMinutes, todayStr, weekday } from "@/lib/dates";
 import { freeMinutes } from "@/lib/planView";
 import type { DayPlan } from "@/lib/planner";
 import { buildWeek, getSettings, planningPool } from "@/lib/planner";
-import { fullMinutes, itemPoints } from "@/lib/capacity";
+import { fullMinutes, itemPoints, roomAfter } from "@/lib/capacity";
 import { byStartBy, startBy } from "@/lib/startBy";
 import { autoPlace } from "@/lib/autoPlace";
 import { promotedHorizon, type Horizon } from "@/lib/horizon";
@@ -25,6 +25,34 @@ function dayBudget(d: DayPlan, hardStop: string): number {
   return Math.min(d.capacity.budget, freeMinutes(now, minutesOf(hardStop), ahead) ?? 0);
 }
 
+/** Not on a day yet but needs one this week: overdue, due this week, or large and due to start. */
+function needsDay(i: { deadline: string | null; size: string; weekOf: string | null }, monday: string) {
+  const sunday = addDays(monday, 6);
+  return (!i.weekOf || i.weekOf <= monday) && ((!!i.deadline && i.deadline <= sunday) || (startBy(i) ?? "9999") <= sunday);
+}
+
+/** Earliest due first (so what's due soonest always gets room), bigger first on ties. */
+function byDeadline<T extends { size: string; deadline: string | null }>(items: T[]): T[] {
+  const rank: Record<string, number> = { L: 0, M: 1, S: 2, XS: 3 };
+  return [...items].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999") || (rank[a.size] ?? 1) - (rank[b.size] ?? 1));
+}
+
+/**
+ * A day as auto-place sees it: room for any to-do, plus room only work to-dos can use
+ * (what's left of the 8-hour work block), after lifting some of its to-dos off.
+ * Today is held to the time it has left.
+ */
+function openDay(d: DayPlan, settings: { hardStop: string; workDays: number[] }, liftedWork = 0, liftedOther = 0) {
+  let { remaining, workRoom } = roomAfter(d.capacity, liftedWork, liftedOther);
+  if (d.isToday) {
+    const booked = Math.max(0, d.capacity.workUsed - liftedWork) + Math.max(0, d.capacity.otherUsed - liftedOther);
+    const room = Math.max(0, dayBudget(d, settings.hardStop) - booked);
+    remaining = Math.min(remaining, room);
+    workRoom = Math.max(0, Math.min(workRoom, room - Math.max(0, remaining)));
+  }
+  return { day: d.day, remaining, workRoom, workDay: settings.workDays.includes(weekday(d.day)) };
+}
+
 /**
  * Places every item that needs a slot this week (overdue, due this week, or large and
  * due to start this week) onto the remaining days of the week. A large item whose day
@@ -34,14 +62,11 @@ function dayBudget(d: DayPlan, hardStop: string): number {
 export async function autoPlaceWeek(monday: string, only?: Set<string>): Promise<{ placed: number; split: number; leftOver: number; undo: PlanUndo }> {
   await requireOwner();
   const today = todayStr();
-  const sunday = addDays(monday, 6);
   const [settings, days, pool] = await Promise.all([getSettings(), buildWeek(monday, today), planningPool(monday)]);
-  const urgent = byStartBy(pool).filter(
-    (i) => (!only || only.has(i.id)) && (!i.weekOf || i.weekOf <= monday) && ((!!i.deadline && i.deadline <= sunday) || (startBy(i) ?? "9999") <= sunday),
-  );
+  const urgent = byStartBy(pool).filter((i) => (!only || only.has(i.id)) && needsDay(i, monday));
   const open = days
     .filter((d) => d.day >= today)
-    .map((d) => ({ day: d.day, remaining: dayBudget(d, settings.hardStop) - d.capacity.used, workDay: settings.workDays.includes(weekday(d.day)) }));
+    .map((d) => openDay(d, settings));
   const { placed, unplaced } = autoPlace(
     urgent.map((i) => ({
       id: i.id,
@@ -74,19 +99,27 @@ export async function autoPlaceWeek(monday: string, only?: Set<string>): Promise
 }
 
 /**
- * Re-spreads the unfinished items already placed on the days left this week (today
- * onward), using the same rules as auto-place. The unfinished pieces of a split item
+ * Rebalance: re-spreads the unfinished items already placed on the days left this week
+ * (today onward), together with what has no day yet but needs one this week, using the
+ * same rules as auto-place. Everything is placed in one go, earliest due first, so the
+ * week comes out level and nothing due soon gets crowded out. Today only counts the
+ * time it has left. The unfinished pieces of a split item
  * are treated as one item again, so they can come back together or split differently.
  * Items with no due date stay put, since a pinned undated item (like helping a friend
- * move) is usually tied to that day. Items that no longer fit go back to Triage, so an
- * overfull week is visible. Returns what changed so the board can undo it.
+ * move) is usually tied to that day. Items that no longer fit go back to No day yet, so
+ * an overfull week is visible. Returns what changed so the board can undo it.
  */
-async function respreadWeek(monday: string): Promise<{ changed: number; leftOver: number; undo: PlanUndo }> {
+export async function rebalanceWeek(monday: string): Promise<{ changed: number; leftOver: number; undo: PlanUndo }> {
   await requireOwner();
   const today = todayStr();
-  const [settings, days] = await Promise.all([getSettings(), buildWeek(monday, today)]);
+  const [settings, days, pool] = await Promise.all([getSettings(), buildWeek(monday, today), planningPool(monday)]);
   const open = days.filter((d) => d.day >= today);
-  const items = open.flatMap((d) => d.items.filter((i) => i.status === "active" && !!i.deadline));
+  const placedRows = open.flatMap((d) => d.items.filter((i) => i.status === "active" && !!i.deadline));
+  const taken = new Set(placedRows.map((i) => i.id));
+  // Items with no day yet that need one this week join in, so everything is placed together.
+  const extras: typeof placedRows = pool.filter((i) => !taken.has(i.id) && needsDay(i, monday));
+  const extraIds = new Set(extras.map((i) => i.id));
+  const items = [...placedRows, ...extras];
   const undo = emptyUndo();
   if (!items.length) return { changed: 0, leftOver: 0, undo };
   const pts = (i: (typeof items)[number]) => itemPoints(i, settings);
@@ -95,11 +128,12 @@ async function respreadWeek(monday: string): Promise<{ changed: number; leftOver
   const groups = new Map<string, typeof items>();
   for (const i of items) groups.set(rootOf(i), [...(groups.get(rootOf(i)) ?? []), i]);
   for (const [root, g] of groups) g.sort((a, b) => Number(b.id === root) - Number(a.id === root) || a.scheduledDay!.localeCompare(b.scheduledDay!));
-  const leads = byStartBy([...groups.values()].map((g) => g[0]));
+  const leads = byDeadline([...groups.values()].map((g) => g[0]));
   const total = (lead: (typeof items)[number]) => groups.get(rootOf(lead))!.reduce((n, i) => n + pts(i), 0);
   const placeDays = open.map((d) => {
-    const freed = items.filter((i) => i.scheduledDay === d.day).reduce((n, i) => n + pts(i), 0);
-    return { day: d.day, remaining: dayBudget(d, settings.hardStop) - d.capacity.used + freed, workDay: settings.workDays.includes(weekday(d.day)) };
+    const lifted = placedRows.filter((i) => i.scheduledDay === d.day);
+    const sum = (xs: typeof items) => xs.reduce((n, i) => n + pts(i), 0);
+    return openDay(d, settings, sum(lifted.filter((i) => i.area.isWork)), sum(lifted.filter((i) => !i.area.isWork)));
   });
   const { placed, unplaced } = autoPlace(
     leads.map((i) => ({
@@ -114,7 +148,8 @@ async function respreadWeek(monday: string): Promise<{ changed: number; leftOver
   );
   const targets = [
     ...placed.map((p) => ({ id: p.id, parts: p.parts ?? [{ day: p.day as string | null, points: total(leads.find((l) => l.id === p.id)!) }] })),
-    ...unplaced.map((id) => ({ id, parts: [{ day: null as string | null, points: total(leads.find((l) => l.id === id)!) }] })),
+    // What no longer fits goes back to No day yet; items that had no day stay where they were.
+    ...unplaced.filter((id) => !extraIds.has(id)).map((id) => ({ id, parts: [{ day: null as string | null, points: total(leads.find((l) => l.id === id)!) }] })),
   ];
   for (const t of targets) {
     const g = groups.get(rootOf(leads.find((l) => l.id === t.id)!))!;
@@ -129,29 +164,14 @@ async function respreadWeek(monday: string): Promise<{ changed: number; leftOver
       const points = storedPoints(row, part.points, full(row));
       if (row.scheduledDay === part.day && row.points === points) continue;
       undo.rows.push({ id: row.id, day: row.scheduledDay, points: row.points });
-      await prisma.item.update({ where: { id: row.id }, data: { scheduledDay: part.day, points } });
+      const fresh = extraIds.has(row.id) && part.day ? { rolledFrom: null, horizon: promotedHorizon(row.horizon as Horizon, part.day, today) } : {};
+      await prisma.item.update({ where: { id: row.id }, data: { scheduledDay: part.day, points, ...fresh } });
     }
     for (const part of t.parts.slice(g.length)) undo.created.push(await createPiece(g[0], part.day, part.points, today));
   }
   const changed = undo.rows.length + undo.created.length + undo.removed.length;
   if (changed) revalidatePath("/", "layout");
   return { changed, leftOver: unplaced.length, undo };
-}
-
-/**
- * Rebalance: re-spread what's already on the days left this week, then place what's
- * due this week but has no day yet. Today only counts the time it has left.
- */
-export async function rebalanceWeek(monday: string): Promise<{ changed: number; leftOver: number; undo: PlanUndo }> {
-  const spread = await respreadWeek(monday);
-  const placed = await autoPlaceWeek(monday);
-  // Undo replays rows in order, so the second step's rows go first and the originals win.
-  const undo: PlanUndo = {
-    rows: [...placed.undo.rows, ...spread.undo.rows],
-    created: [...spread.undo.created, ...placed.undo.created],
-    removed: [...spread.undo.removed, ...placed.undo.removed],
-  };
-  return { changed: spread.changed + placed.placed, leftOver: placed.leftOver, undo };
 }
 
 /** Undo an auto-place or rebalance. */

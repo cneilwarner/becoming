@@ -55,6 +55,10 @@ export interface DayCapacity {
   /** Minutes of to-dos on the day. */
   used: number;
   remaining: number;
+  /** Minutes of work to-dos, of other to-dos, and the room for work to-dos inside the work block. */
+  workUsed: number;
+  otherUsed: number;
+  workSlack: number;
   heavyMeetings: boolean;
   warnings: Warning[];
 }
@@ -131,6 +135,9 @@ export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCa
     budget,
     used,
     remaining: budget - used,
+    workUsed,
+    otherUsed,
+    workSlack,
     heavyMeetings,
     warnings,
   };
@@ -168,4 +175,14 @@ export function suggestMoves(
     freed += pts;
   }
   return out;
+}
+
+/**
+ * What a day can still take if some of its to-dos were lifted off: room for any to-do,
+ * plus room that only work to-dos can use (what's left of the work block).
+ */
+export function roomAfter(c: Pick<DayCapacity, "budget" | "workUsed" | "otherUsed" | "workSlack">, liftedWork = 0, liftedOther = 0) {
+  const work = Math.max(0, c.workUsed - liftedWork);
+  const other = Math.max(0, c.otherUsed - liftedOther);
+  return { remaining: c.budget - other - Math.max(0, work - c.workSlack), workRoom: Math.max(0, c.workSlack - work) };
 }

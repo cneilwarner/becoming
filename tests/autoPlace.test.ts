@@ -117,3 +117,15 @@ describe("autoPlace levels the week", () => {
     expect(r.placed).toEqual([{ id: "x", day: "2026-11-30" }]);
   });
 });
+
+describe("autoPlace inside the work block", () => {
+  it("fits work to-dos into a work day's work block, leaving its other room alone", () => {
+    const days = [{ day: "2026-12-03", remaining: 60, workRoom: 300, workDay: true }];
+    const r = autoPlace([{ id: "w", points: 240, deadline: null, isWork: true }, { id: "s", points: 60, deadline: null, isWork: false }], days);
+    expect(r.unplaced).toEqual([]);
+  });
+  it("puts a work to-do on a weekend day rather than leaving it out", () => {
+    const days = [{ day: "2026-12-04", remaining: 0, workDay: true }, { day: "2026-12-05", remaining: 300, workDay: false }];
+    expect(autoPlace([{ id: "w", points: 120, deadline: "2026-12-07", isWork: true }], days).placed).toEqual([{ id: "w", day: "2026-12-05" }]);
+  });
+});
