@@ -90,6 +90,7 @@ model Reading {
   abstract   String?
   starTheme  String? // set when it matches Neil's research interests: the theme it matches
   starReason String? // one sentence on why
+  starRemoved Boolean @default(false) // Neil took the star off; imports won't put it back
   pdfParts   String[] @default([]) // private Vercel Blob pathnames, in order (big PDFs arrive in pieces)
   pdfSize    Int?
   pdfReady   Boolean  @default(false) // all parts arrived

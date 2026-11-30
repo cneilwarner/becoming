@@ -97,6 +97,7 @@ export async function POST(req: Request) {
         continue;
       }
     }
+    const existing = await prisma.reading.findUnique({ where: { key: r.key }, select: { id: true, starRemoved: true } });
     const data = {
       title: r.title.trim(),
       ...(r.itemId !== undefined && { itemId: r.itemId }),
@@ -107,9 +108,8 @@ export async function POST(req: Request) {
       ...(r.role !== undefined && { role: r.role }),
       ...(r.abstract !== undefined && { abstract: r.abstract }),
       ...(r.pages !== undefined && { pages: r.pages }),
-      ...(r.star !== undefined && { starTheme: r.star?.theme ?? null, starReason: r.star?.reason ?? null }),
+      ...(r.star !== undefined && !existing?.starRemoved && { starTheme: r.star?.theme ?? null, starReason: r.star?.reason ?? null }),
     };
-    const existing = await prisma.reading.findUnique({ where: { key: r.key }, select: { id: true } });
     if (existing) {
       await prisma.reading.update({ where: { key: r.key }, data });
       results.push({ key: r.key, result: "updated" });

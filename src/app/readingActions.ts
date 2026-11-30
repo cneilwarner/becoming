@@ -16,3 +16,10 @@ export async function setReadingRead(id: string, read: boolean) {
   }
   revalidatePath("/", "layout");
 }
+
+/** Take the star off a paper that isn't worth a deep read. Later imports leave it off. */
+export async function removeReadingStar(id: string) {
+  await requireOwner();
+  await prisma.reading.update({ where: { id }, data: { starTheme: null, starReason: null, starRemoved: true } });
+  revalidatePath("/", "layout");
+}

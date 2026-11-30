@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { fmtShort, todayStr } from "@/lib/dates";
 import { byline, isRead } from "@/lib/readings";
 import { ReadingDoneButton } from "@/components/ReadingDoneButton";
+import { RemoveStarButton } from "@/components/RemoveStarButton";
 
 /**
  * Reader layout: the paper fills the screen and is the focal point. A narrow rail on the
@@ -49,6 +50,7 @@ export default async function ReadingPage({ params }: { params: Promise<{ id: st
               Worth a deep read
             </div>
             {r.starReason && <p className="mt-2 text-sm leading-relaxed text-muted">{r.starReason}</p>}
+            <RemoveStarButton readingId={r.id} />
           </div>
         )}
 
