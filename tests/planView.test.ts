@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bucketOf, eventGroup, freeToday, groupOf, repeatText, shortTime, statusLine, tileNote } from "@/lib/planView";
+import { bucketOf, eventGroup, freeMinutes, freeText, groupOf, repeatText, shortTime, statusLine, tileNote } from "@/lib/planView";
 
 const SUN = "2026-11-29";
 const base = { status: "active", scheduledDay: null, deadline: null, weekOf: null };
@@ -61,9 +61,10 @@ describe("plan tiles", () => {
 
 describe("free time today", () => {
   it("counts from now to the stop, minus meetings still ahead", () => {
-    expect(freeToday(14 * 60, 21 * 60, [{ start: 14 * 60 + 45, end: 15 * 60 + 45 }, { start: 16 * 60, end: 17 * 60 }])).toBe("About 5 hours free");
-    expect(freeToday(18 * 60 + 30, 21 * 60, [])).toBe("About 2½ hours free");
-    expect(freeToday(20 * 60 + 40, 21 * 60, [])).toBe("Less than half an hour free");
-    expect(freeToday(21 * 60 + 50, 21 * 60, [])).toBe("Past your stop for today");
+    const ev = [{ start: 14 * 60 + 45, end: 15 * 60 + 45 }, { start: 16 * 60, end: 17 * 60 }];
+    expect(freeText(freeMinutes(14 * 60, 21 * 60, ev)!)).toBe("5h free");
+    expect(freeText(freeMinutes(18 * 60 + 30, 21 * 60, [])!)).toBe("2½h free");
+    expect(freeText(freeMinutes(20 * 60 + 40, 21 * 60, [])!)).toBe("Under ½h free");
+    expect(freeMinutes(21 * 60 + 50, 21 * 60, [])).toBeNull();
   });
 });

@@ -9,7 +9,8 @@ import {
   dayMonth,
   dow3,
   eventGroup,
-  freeToday,
+  freeMinutes,
+  freeText,
   groupOf,
   monthDay,
   shortTime,
@@ -173,18 +174,27 @@ export default async function PlanPage() {
   const td = days.find((d) => d.isToday)!;
   const kept = await prisma.routineLog.findMany({ where: { day: today, status: "kept" }, select: { routineId: true } });
   const timedToday = td.events.filter((e) => !e.allDay).sort((a, b) => a.start.localeCompare(b.start));
+  const stop = minutesOf(settings.hardStop);
+  const left = timedToday.filter((e) => minutesOf(e.end) > now && minutesOf(e.start) < stop);
+  const free = freeMinutes(now, stop, left.map((e) => ({ start: minutesOf(e.start), end: minutesOf(e.end) })));
+  // Repeating chores placed on today sit with the daily basics, not the to-dos.
+  const chores = td.items.filter((i) => i.repeatDays);
   const todayCard: TodayCard = {
     day: today,
     label: `${DAY_NAMES[new Date(`${today}T12:00:00Z`).getUTCDay()]} ${dayMonth(today)}`,
     energy: td.energy,
-    tiles: td.items.map(tile),
-    routines: td.anchors.map((r) => ({ id: r.id, name: r.name, kept: kept.some((k) => k.routineId === r.id) })),
-    free: freeToday(now, minutesOf(settings.hardStop), timedToday.map((e) => ({ start: minutesOf(e.start), end: minutesOf(e.end) }))),
-    stop: fmtTime(settings.hardStop),
-    events: [
-      ...td.events.filter((e) => e.allDay).map((e) => ({ id: e.id, time: "", title: `${e.title}, all day`, past: false })),
-      ...timedToday.map((e) => ({ id: e.id, time: shortTime(e.start), title: e.title, past: minutesOf(e.end) <= now })),
+    tiles: td.items.filter((i) => !i.repeatDays).map(tile),
+    basics: [
+      ...td.anchors.map((r) => ({ id: r.id, name: r.name, kind: "routine" as const, done: kept.some((k) => k.routineId === r.id) })),
+      ...chores.map((i) => ({ id: i.id, name: i.title, kind: "item" as const, done: i.status === "done" })),
     ],
+    free: free === null ? null : freeText(free),
+    now,
+    stop,
+    nowLabel: shortTime(`${Math.floor(now / 60)}:${now % 60}`),
+    stopLabel: shortTime(settings.hardStop),
+    hardStop: fmtTime(settings.hardStop),
+    events: left.map((e) => ({ id: e.id, title: e.title, start: minutesOf(e.start), end: minutesOf(e.end) })),
   };
 
   return (

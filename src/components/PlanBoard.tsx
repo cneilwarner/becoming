@@ -48,12 +48,19 @@ export interface TodayCard {
   label: string;
   energy: string | null;
   tiles: PlanTile[];
-  routines: { id: string; name: string; kept: boolean }[];
-  /** "About 2½ hours free" */
-  free: string;
+  /** Daily basics (meals, PT) and repeating chores placed on today. */
+  basics: { id: string; name: string; kind: "routine" | "item"; done: boolean }[];
+  /** "5h free", or null once the stop has passed. */
+  free: string | null;
+  /** Minutes since midnight. */
+  now: number;
+  stop: number;
+  nowLabel: string;
+  stopLabel: string;
   /** "9pm" */
-  stop: string;
-  events: { id: string; time: string; title: string; past: boolean }[];
+  hardStop: string;
+  /** Timed meetings still ahead before the stop. */
+  events: { id: string; title: string; start: number; end: number }[];
 }
 
 const BAR_ORDER: Group[] = ["work", "school", "vol", "life"];
@@ -367,7 +374,7 @@ const ENERGY = [
   { key: "high", label: "High" },
 ] as const;
 
-/** The one light card: what to do today, routines, free time and energy. */
+/** The one light card: what's left of today, the to-dos, and the daily basics. */
 function Today({ t }: { t: TodayCard }) {
   const [, start] = useTransition();
   // Ticks show at once; the page catches up when the server answers.
@@ -380,6 +387,12 @@ function Today({ t }: { t: TodayCard }) {
     setEnergy(null);
   }
   const level = energy ?? t.energy;
+  const span = Math.max(1, t.stop - t.now);
+  const at = (m: number) => `${(Math.max(0, Math.min(span, m - t.now)) / span) * 100}%`;
+  const tick = (id: string, done: boolean, save: () => Promise<void>) => {
+    setTicked((m) => ({ ...m, [id]: !done }));
+    start(save);
+  };
   return (
     <section aria-label="Today">
       <div className="pl-head">
@@ -410,72 +423,69 @@ function Today({ t }: { t: TodayCard }) {
         </div>
       </div>
       <div className="pl-tbox">
-        <div>
-          <h2 className="pl-cap">To do today</h2>
-          <div className="pl-ticks">
-            {t.tiles.map((i) => {
-              const done = ticked[i.id] ?? i.done;
-              return (
-                <div key={i.id} className={`pl-todo pl-tick${done ? " done" : ""}`} style={{ ["--c" as string]: `var(--area-${i.group})` }} data-a={i.group}>
-                  <input
-                    type="checkbox"
-                    checked={done}
-                    aria-label={`Done: ${i.title}`}
-                    onChange={() => {
-                      setTicked((m) => ({ ...m, [i.id]: !done }));
-                      start(async () => {
-                        await setItemStatus(i.id, done ? "active" : "done");
-                      });
-                    }}
-                  />
-                  <Link href={`/items/${i.id}`} className="pl-nm">
-                    {i.title}
-                  </Link>
-                  {i.note && !done && <span className={`pl-note${i.warn ? " warn" : ""}`}>{i.note}</span>}
-                </div>
-              );
-            })}
-            {!t.tiles.length && <span className="pl-empty">Nothing on today. Drag something onto today&apos;s row below.</span>}
-          </div>
-          {t.routines.length > 0 && (
-            <div className="pl-rout">
-              <span className="pl-cap">Routines</span>
-              {t.routines.map((r) => {
-                const on = ticked[r.id] ?? r.kept;
-                return (
-                  <label key={r.id}>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => {
-                        setTicked((m) => ({ ...m, [r.id]: !on }));
-                        start(async () => {
-                          await toggleRoutineKept(r.id, t.day);
-                        });
-                      }}
-                    />
-                    {r.name}
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </div>
-        <div>
-          <h2 className="pl-cap">Calendar</h2>
-          <div className="pl-free">{t.free}</div>
-          <div className="pl-evs">
-            {t.events.map((e) => (
-              <div key={e.id} className={`pl-ev${e.past ? " past" : ""}`}>
-                <span className="pl-tm">{e.time}</span>
-                <span className="pl-en" title={e.title}>
+        {t.free ? (
+          <>
+            <h2 className="pl-cap">Rest of today · {t.free}</h2>
+            <div className="pl-strip" role="img" aria-label={`From now to your ${t.hardStop} stop: ${t.events.map((e) => e.title).join(", ") || "no meetings"}`}>
+              {t.events.map((e) => (
+                <span key={e.id} className="pl-block" style={{ left: at(e.start), width: `calc(${at(e.end)} - ${at(e.start)})` }} title={e.title}>
                   {e.title}
                 </span>
+              ))}
+            </div>
+            <div className="pl-axis">
+              <span>now {t.nowLabel}</span>
+              <span>{t.stopLabel} stop</span>
+            </div>
+          </>
+        ) : (
+          <h2 className="pl-cap">Past your {t.hardStop} stop</h2>
+        )}
+
+        <h2 className="pl-cap pl-gap">To do</h2>
+        <div className="pl-ticks">
+          {t.tiles.map((i) => {
+            const done = ticked[i.id] ?? i.done;
+            return (
+              <div key={i.id} className={`pl-todo pl-tick${done ? " done" : ""}`} style={{ ["--c" as string]: `var(--area-${i.group})` }}>
+                <input
+                  type="checkbox"
+                  checked={done}
+                  aria-label={`Done: ${i.title}`}
+                  onChange={() => tick(i.id, done, async () => void (await setItemStatus(i.id, done ? "active" : "done")))}
+                />
+                <Link href={`/items/${i.id}`} className="pl-nm">
+                  {i.title}
+                </Link>
+                {i.note && !done && <span className={`pl-note${i.warn ? " warn" : ""}`}>{i.note}</span>}
               </div>
-            ))}
-          </div>
-          {!t.free.startsWith("Past") && <div className="pl-until">until your {t.stop} stop</div>}
+            );
+          })}
+          {!t.tiles.length && <span className="pl-empty">Nothing on today. Drag something onto today&apos;s row below.</span>}
         </div>
+
+        {t.basics.length > 0 && (
+          <div className="pl-rout">
+            <span className="pl-cap">Basics</span>
+            {t.basics.map((b) => {
+              const on = ticked[b.id] ?? b.done;
+              return (
+                <label key={b.id}>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() =>
+                      tick(b.id, on, async () =>
+                        b.kind === "routine" ? await toggleRoutineKept(b.id, t.day) : await setItemStatus(b.id, on ? "active" : "done"),
+                      )
+                    }
+                  />
+                  {b.name}
+                </label>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

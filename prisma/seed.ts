@@ -59,17 +59,13 @@ async function main() {
   }
 
   if ((await prisma.routine.count()) === 0) {
-    const weekdays = [1, 2, 3, 4, 5];
     const all = [0, 1, 2, 3, 4, 5, 6];
-    // GUESS: meal times, replies block and reading slot. Edit on the Routines screen.
+    // Daily basics, ticked off on the home page. Edit on the Routines screen.
     await prisma.routine.createMany({
       data: [
-        { name: "Breakfast", kind: "anchor", startTime: "07:30", durationMin: 20, days: all, sortOrder: 0 },
-        { name: "Lunch", kind: "anchor", startTime: "12:30", durationMin: 30, days: all, sortOrder: 1 },
-        { name: "Dinner", kind: "anchor", startTime: "18:30", durationMin: 45, days: all, sortOrder: 2 },
-        { name: "Replies block (texts + urgent email)", kind: "anchor", startTime: "18:00", durationMin: 20, days: all, sortOrder: 3 },
-        { name: "School reading", kind: "anchor", startTime: "07:00", durationMin: 30, days: weekdays, areaId: area["columbia"], sortOrder: 4 },
-        { name: "PT / stretching", kind: "anchor", startTime: "21:00", durationMin: 60, days: all, sortOrder: 5 },
+        { name: "First meal", kind: "anchor", durationMin: 30, days: all, sortOrder: 0 },
+        { name: "Second meal", kind: "anchor", durationMin: 45, days: all, sortOrder: 1 },
+        { name: "Physical therapy", kind: "anchor", durationMin: 60, days: all, sortOrder: 2 },
         { name: "Exercise", kind: "quota", timesPerWeek: 3, durationMin: 45, sortOrder: 6 },
         { name: "Apartment cleaning / titivating", kind: "quota", timesPerWeek: 2, durationMin: 30, areaId: area["life"], sortOrder: 7 },
         { name: "Journal-article reading", kind: "quota", timesPerWeek: 2, durationMin: 45, sortOrder: 8 },

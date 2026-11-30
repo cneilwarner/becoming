@@ -161,14 +161,16 @@ function halves(minutes: number): string {
 }
 
 /**
- * Free time left today: from now until the hard stop, minus what's left of today's
- * meetings in that window. Times are minutes since midnight.
+ * Minutes free from now until the stop, minus what's left of today's meetings in that
+ * window, or null once the stop has passed. Times are minutes since midnight.
  */
-export function freeToday(now: number, stop: number, events: { start: number; end: number }[]): string {
-  if (now >= stop) return "Past your stop for today";
+export function freeMinutes(now: number, stop: number, events: { start: number; end: number }[]): number | null {
+  if (now >= stop) return null;
   const busy = events.reduce((n, e) => n + Math.max(0, Math.min(e.end, stop) - Math.max(e.start, now)), 0);
-  const free = stop - now - busy;
-  if (free < 30) return "Less than half an hour free";
-  const h = halves(free);
-  return `About ${h} hour${h === "1" || h === "½" ? "" : "s"} free`;
+  return Math.max(0, stop - now - busy);
+}
+
+/** "5h free", "2½h free", "Under ½h free". */
+export function freeText(minutes: number): string {
+  return minutes < 30 ? "Under ½h free" : `${halves(minutes)}h free`;
 }
