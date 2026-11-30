@@ -40,6 +40,7 @@ export async function createPiece(source: Item, day: string | null, points: numb
       areaId: source.areaId,
       deadline: source.deadline,
       size: source.size,
+      minutes: source.minutes,
       horizon: day ? promotedHorizon(source.horizon as Horizon, day, today) : source.horizon,
       goalId: source.goalId,
       status: "active",

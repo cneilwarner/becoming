@@ -28,7 +28,7 @@ const Body = z.object({
             z.object({
               title: z.string().min(1).max(300),
               deadline: Day.nullish(),
-              size: z.enum(["S", "M", "L"]).nullish(),
+              size: z.enum(["XS", "S", "M", "L"]).nullish(),
               note: z.string().max(2000).nullish(),
             }),
           )

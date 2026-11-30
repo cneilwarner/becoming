@@ -54,6 +54,7 @@ function occurrenceToEvents(
   calendar: CalendarSource,
   wanted: Set<string>,
   tz: string,
+  recurring = false,
 ): CalendarEvent[] {
   const out: CalendarEvent[] = [];
   if (start.isDate) {
@@ -61,7 +62,7 @@ function occurrenceToEvents(
     const first = dateOnly(start);
     const last = end && end.isDate ? addDays(dateOnly(end), -1) : first;
     for (let d = first; d <= last && out.length < 60; d = addDays(d, 1)) {
-      if (wanted.has(d)) out.push({ id: `${calendar}-${uid}-${d}`, calendar, title, day: d, start: "00:00", end: "00:00", allDay: true });
+      if (wanted.has(d)) out.push({ id: `${calendar}-${uid}-${d}`, calendar, title, day: d, start: "00:00", end: "00:00", allDay: true, recurring });
     }
     return out;
   }
@@ -72,7 +73,7 @@ function occurrenceToEvents(
     const from = d === s.day ? s.time : "00:00";
     const to = d === e.day ? e.time : "23:59";
     if (d !== s.day && to === "00:00") break;
-    if (wanted.has(d)) out.push({ id: `${calendar}-${uid}-${s.day}T${s.time}-${d}`, calendar, title, day: d, start: from, end: to });
+    if (wanted.has(d)) out.push({ id: `${calendar}-${uid}-${s.day}T${s.time}-${d}`, calendar, title, day: d, start: from, end: to, recurring });
   }
   return out;
 }
@@ -127,7 +128,7 @@ export function parseIcs(text: string, calendar: CalendarSource, days: string[],
       const occ = ev.getOccurrenceDetails(next);
       if (cancelled(occ.item.component)) continue;
       if (occ.endDate.compare(rangeStart) < 0) continue;
-      out.push(...occurrenceToEvents(ev.uid, occ.item.summary || title, occ.startDate, occ.endDate, calendar, wanted, tz));
+      out.push(...occurrenceToEvents(ev.uid, occ.item.summary || title, occ.startDate, occ.endDate, calendar, wanted, tz, true));
     }
   }
   // Exceptions whose master is missing from the feed.
@@ -136,7 +137,7 @@ export function parseIcs(text: string, calendar: CalendarSource, days: string[],
     if (masterIds.has(uid)) continue;
     for (const ev of list) {
       if (cancelled(ev.component)) continue;
-      out.push(...occurrenceToEvents(uid, ev.summary || "(busy)", ev.startDate, ev.endDate, calendar, wanted, tz));
+      out.push(...occurrenceToEvents(uid, ev.summary || "(busy)", ev.startDate, ev.endDate, calendar, wanted, tz, true));
     }
   }
   return out;

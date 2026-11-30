@@ -3,7 +3,7 @@ import type { Area, Item, Routine, Settings } from "@prisma/client";
 import { prisma } from "./db";
 import { addDays, todayStr, weekday, weekDays, minutesOf, daysBetween } from "./dates";
 import { promotedHorizon, type Horizon } from "./horizon";
-import { dayCapacity, sizePoints, type DayCapacity, type Energy, type Size, type Warning } from "./capacity";
+import { dayCapacity, fullMinutes, type DayCapacity, type Energy, type Size, type Warning } from "./capacity";
 import { mergePiecesOnDay } from "./splitPieces";
 import { getCalendarProvider, eventHours, type CalendarEvent } from "./services/calendar";
 
@@ -45,7 +45,7 @@ export async function rollOverUnfinished(today = todayStr()) {
   }
   if (late.length) {
     const s = await getSettings();
-    await mergePiecesOnDay(today, (i) => sizePoints(i.size as Size, s));
+    await mergePiecesOnDay(today, (i) => fullMinutes(i, s));
   }
 }
 
@@ -139,9 +139,10 @@ export async function buildDays(days: string[], today = todayStr()): Promise<Day
             id: i.id,
             title: i.title,
             size: i.size as Size,
+            minutes: i.minutes,
             points: i.points,
-            // Small day-job items fit in the Sunday-afternoon prep block.
-            isWork: i.area.isWork && !(wd === 0 && i.size === "S"),
+            // Quick day-job items fit in the Sunday-afternoon prep block.
+            isWork: i.area.isWork && !(wd === 0 && i.size === "XS"),
             deadline: i.deadline,
           })),
       },

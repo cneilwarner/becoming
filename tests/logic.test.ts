@@ -9,9 +9,8 @@ import { weekStart, planningWeekStart } from "@/lib/dates";
 const TODAY = "2026-11-28"; // a Saturday
 
 const S: CapacitySettings = {
-  pointsS: 1, pointsM: 2, pointsL: 4,
-  weekdayBudget: 6, weekendBudget: 8,
-  meetingHoursPerPt: 1.5, heavyMeetingHours: 4, lowEnergyFactor: 0.6,
+  minutesXS: 30, minutesS: 90, minutesM: 240, minutesL: 480,
+  wakingHours: 16, heavyMeetingHours: 4, lowEnergyFactor: 0.6,
 };
 
 describe("quick-add", () => {
@@ -30,7 +29,13 @@ describe("quick-add", () => {
     expect(parseQuickAdd("dentist on 1/5", TODAY).scheduledDay).toBe("2027-01-05");
   });
   it("leaves a title alone when it is just words", () => {
-    expect(parseQuickAdd("Mail", TODAY)).toMatchObject({ title: "Mail", size: "M" });
+    expect(parseQuickAdd("Mail", TODAY)).toMatchObject({ title: "Mail", size: "S" });
+  });
+  it("reads XS, an hours estimate and a repeat", () => {
+    expect(parseQuickAdd("text Sam XS", TODAY)).toMatchObject({ title: "text Sam", size: "XS", minutes: null });
+    expect(parseQuickAdd("write final paper 12h by Dec 14", TODAY)).toMatchObject({ title: "write final paper", size: "L", minutes: 720, deadline: "2026-12-14" });
+    expect(parseQuickAdd("Do laundry every week", TODAY)).toMatchObject({ title: "Do laundry", repeatDays: 7 });
+    expect(parseQuickAdd("Water plants every 3 days XS", TODAY)).toMatchObject({ title: "Water plants", repeatDays: 3, size: "XS" });
   });
 });
 
@@ -48,8 +53,8 @@ describe("capacity", () => {
   const L = (id: string) => ({ id, title: id, size: "L" as const, isWork: false, deadline: null });
   it("shrinks with meetings and low energy", () => {
     const c = dayCapacity({ weekday: 2, isWorkDay: true, meetingHours: 3.2, energy: "low", items: [] }, S);
-    expect(c.meetingDeduction).toBe(2);
-    expect(c.budget).toBe(2); // floor((6-2) * 0.6)
+    expect(c.meetingDeduction).toBe(192);
+    expect(c.budget).toBe(460); // floor((16h - 3.2h) in minutes * 0.6)
   });
   it("warns on two larges and an L on a meeting-heavy day", () => {
     const c = dayCapacity({ weekday: 4, isWorkDay: true, meetingHours: 5, energy: null, items: [L("a"), L("b")] }, S);
@@ -70,8 +75,8 @@ describe("capacity", () => {
         { id: "1", title: "due soon", size: "M", isWork: false, deadline: "2026-11-28" },
         { id: "2", title: "whenever", size: "M", isWork: false, deadline: null },
       ],
-      2,
-      [{ day: "2026-11-29", remaining: 3 }],
+      240,
+      [{ day: "2026-11-29", remaining: 300 }],
       S,
     );
     expect(moves).toEqual([{ item: expect.objectContaining({ id: "2" }), to: "2026-11-29" }]);

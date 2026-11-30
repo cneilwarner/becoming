@@ -5,31 +5,33 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "Today" },
-  { href: "/week", label: "Week & Sunday review" },
-  { href: "/timeline", label: "Timeline" },
+  { href: "/plan", label: "Plan" },
   { href: "/readings", label: "Readings" },
   { href: "/goals", label: "Goals" },
   { href: "/routines", label: "Routines" },
   { href: "/settings", label: "Settings" },
 ];
 
-export function Nav({ inboxCount }: { inboxCount: number }) {
+export function Nav({ triageCount }: { triageCount: number }) {
   const path = usePathname();
   return (
-    <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:px-3 md:pb-0">
+    <nav className="flex justify-start gap-6 overflow-x-auto px-5 py-4 text-[15px] md:justify-center md:gap-7">
       {LINKS.map((l) => {
         const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
         return (
           <Link
             key={l.href}
             href={l.href}
-            className={`flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap ${
-              active ? "bg-accent-soft font-medium text-accent" : "text-ink hover:bg-bg"
+            aria-current={active ? "page" : undefined}
+            className={`relative shrink-0 py-1 whitespace-nowrap ${
+              active ? "font-bold text-ink shadow-[inset_0_-2px_0_var(--ink)]" : "font-medium text-muted hover:text-ink"
             }`}
           >
             {l.label}
-            {l.href === "/week" && inboxCount > 0 && (
-              <span className="rounded-full bg-accent px-2 text-xs font-semibold text-on-accent">{inboxCount}</span>
+            {l.href === "/plan" && triageCount > 0 && (
+              <span className="ml-1.5 align-[1px] text-xs font-semibold text-accent" aria-label={`${triageCount} in triage`}>
+                {triageCount}
+              </span>
             )}
           </Link>
         );

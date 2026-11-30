@@ -57,14 +57,8 @@ export default async function SettingsPage() {
         </section>
 
         <section className="card grid gap-4 p-5 sm:grid-cols-4">
-          <h2 className="h2 sm:col-span-4">Daily budget</h2>
-          <Field label="S points"><input type="number" name="pointsS" defaultValue={s.pointsS} className="input" /></Field>
-          <Field label="M points"><input type="number" name="pointsM" defaultValue={s.pointsM} className="input" /></Field>
-          <Field label="L points"><input type="number" name="pointsL" defaultValue={s.pointsL} className="input" /></Field>
-          <div />
-          <Field label="Weekday budget" hint="Default 6 = one L plus smalls, or two M plus smalls."><input type="number" name="weekdayBudget" defaultValue={s.weekdayBudget} className="input" /></Field>
-          <Field label="Weekend budget"><input type="number" name="weekendBudget" defaultValue={s.weekendBudget} className="input" /></Field>
-          <Field label="Meeting hours per point" hint="Every N hours of calendar blocks removes 1 point."><input type="number" step="0.5" name="meetingHoursPerPt" defaultValue={s.meetingHoursPerPt} className="input" /></Field>
+          <h2 className="h2 sm:col-span-4">Daily hours</h2>
+          <Field label="Waking hours" hint="Each day's bar on Plan is out of this. Meetings count hour for hour."><input type="number" step="0.5" name="wakingHours" defaultValue={s.wakingHours} className="input" /></Field>
           <Field label="Meeting-heavy day at" hint="Hours. An L item on such a day triggers a collision warning."><input type="number" step="0.5" name="heavyMeetingHours" defaultValue={s.heavyMeetingHours} className="input" /></Field>
           <Field label="Low-energy budget factor"><input type="number" step="0.1" min="0" max="1" name="lowEnergyFactor" defaultValue={s.lowEnergyFactor} className="input" /></Field>
           <Field label="Goal neglect alert after (days)"><input type="number" name="neglectDays" defaultValue={s.neglectDays} className="input" /></Field>

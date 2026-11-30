@@ -12,10 +12,10 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="h1">New item</h1>
       <ItemForm
-        item={{ title: "", notes: null, areaId, size: "M", deadline: null, scheduledDay: null, horizon: "month", goalId: null, status: "active" }}
+        item={{ title: "", notes: null, areaId, size: "S", deadline: null, scheduledDay: null, horizon: "month", goalId: null, status: "active" }}
         areas={areas}
         goals={goals}
-        back="/week"
+        back="/plan"
       />
     </div>
   );

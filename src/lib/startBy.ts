@@ -1,7 +1,7 @@
 import { addDays } from "./dates";
 
 /** How many days before the deadline an item of each size should be started. */
-export const LEAD_DAYS: Record<string, number> = { L: 14, M: 5, S: 2 };
+export const LEAD_DAYS: Record<string, number> = { L: 14, M: 5, S: 2, XS: 1 };
 
 /** The day work should start so a deadline is met comfortably, or null with no deadline. */
 export function startBy(item: { size: string; deadline: string | null }): string | null {
@@ -14,7 +14,7 @@ export function startBy(item: { size: string; deadline: string | null }): string
  * bigger item; items without a deadline go last, large ones first.
  */
 export function byStartBy<T extends { size: string; deadline: string | null }>(items: T[]): T[] {
-  const rank: Record<string, number> = { L: 0, M: 1, S: 2 };
+  const rank: Record<string, number> = { L: 0, M: 1, S: 2, XS: 3 };
   return [...items].sort((a, b) => {
     const sa = startBy(a);
     const sb = startBy(b);

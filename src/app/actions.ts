@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireOwner, signIn, signOut } from "@/auth";
-import { todayStr, weekStart } from "@/lib/dates";
+import { addDays, todayStr, weekStart } from "@/lib/dates";
 import { parseQuickAdd } from "@/lib/quickadd";
 import { horizonForDeadline, promotedHorizon, type Horizon } from "@/lib/horizon";
 import { extractActionItems, getNotesProvider } from "@/lib/services/notes";
@@ -20,7 +20,7 @@ function str(fd: FormData, key: string): string | null {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 }
 
-const SIZES = ["S", "M", "L"];
+const SIZES = ["XS", "S", "M", "L"];
 
 async function areaIdFor(slug: string | null): Promise<string> {
   const area =
@@ -53,11 +53,15 @@ export async function quickAdd(text: string) {
   if (!p.title) return { ok: false as const, error: "Nothing to add" };
   const goal = p.goalShort ? await prisma.goal.findFirst({ where: { short: p.goalShort } }) : null;
   const areaId = await areaIdFor(p.areaSlug);
+  // A new repeating to-do with no date is due one repeat from today, so it shows up in a week.
+  if (p.repeatDays && !p.deadline && !p.scheduledDay) p.deadline = addDays(today, p.repeatDays);
   // GUESS: quick-add items are already decided by the user, so they skip triage.
   const item = await prisma.item.create({
     data: {
       title: p.title,
       size: p.size,
+      minutes: p.minutes,
+      repeatDays: p.repeatDays,
       areaId,
       scheduledDay: p.scheduledDay,
       deadline: p.deadline,
@@ -79,7 +83,9 @@ export async function saveItem(fd: FormData) {
   if (!title) return;
   const deadline = str(fd, "deadline");
   const scheduledDay = str(fd, "scheduledDay");
-  const size = SIZES.includes(str(fd, "size") ?? "") ? str(fd, "size")! : "M";
+  const size = SIZES.includes(str(fd, "size") ?? "") ? str(fd, "size")! : "S";
+  const hours = Number(str(fd, "hours"));
+  const repeat = Number(str(fd, "repeatDays"));
   let horizon = (str(fd, "horizon") as Horizon) ?? initialHorizon(deadline, scheduledDay);
   horizon = promotedHorizon(horizon, deadline, todayStr());
   const data = {
@@ -89,6 +95,8 @@ export async function saveItem(fd: FormData) {
     deadline,
     scheduledDay,
     size,
+    minutes: size === "L" && hours > 0 ? Math.round(hours * 60) : null,
+    repeatDays: repeat > 0 ? Math.round(repeat) : null,
     horizon,
     goalId: str(fd, "goalId"),
   };
@@ -116,13 +124,43 @@ export async function scheduleItem(id: string, day: string | null) {
 
 export async function setItemStatus(id: string, status: "active" | "done" | "dismissed" | "inbox") {
   await requireOwner();
-  await prisma.item.update({
+  const item = await prisma.item.update({
     where: { id },
     data: { status, completedAt: status === "done" ? new Date() : null },
   });
+  if (status === "done") await queueNextRepeat(item);
   // Dropping a split item drops its unfinished pieces on other days too.
   if (status === "dismissed") await prisma.item.updateMany({ where: { partOf: id, status: "active" }, data: { status } });
   refresh();
+}
+
+/**
+ * A repeating to-do, once done, queues the next one: due the set number of days
+ * after the day it was done, waiting for a day like any other to-do. Unticking
+ * the done one takes the queued one back out.
+ */
+async function queueNextRepeat(item: { id: string; title: string; notes: string | null; areaId: string; size: string; minutes: number | null; repeatDays: number | null; goalId: string | null; partOf: string | null }) {
+  const root = item.partOf ? await prisma.item.findUnique({ where: { id: item.partOf } }) : item;
+  if (!root?.repeatDays) return;
+  const ref = `repeat:${root.id}`;
+  if (await prisma.item.findFirst({ where: { sourceRef: ref, status: { in: ["active", "inbox"] } } })) return;
+  const deadline = addDays(todayStr(), root.repeatDays);
+  await prisma.item.create({
+    data: {
+      title: root.title,
+      notes: root.notes,
+      areaId: root.areaId,
+      size: root.size,
+      minutes: root.minutes,
+      repeatDays: root.repeatDays,
+      deadline,
+      horizon: horizonForDeadline(deadline, todayStr()),
+      goalId: root.goalId,
+      source: "repeat",
+      sourceRef: ref,
+      status: "active",
+    },
+  });
 }
 
 export async function deleteItem(id: string) {
@@ -365,8 +403,9 @@ export async function deleteMilestone(id: string) {
 export async function saveSettings(fd: FormData) {
   await requireOwner();
   const num = (k: string) => {
-    const v = Number(str(fd, k));
-    return Number.isFinite(v) ? v : undefined;
+    const raw = str(fd, k);
+    const v = Number(raw);
+    return raw !== null && Number.isFinite(v) ? v : undefined;
   };
   await prisma.settings.update({
     where: { id: 1 },
@@ -378,12 +417,7 @@ export async function saveSettings(fd: FormData) {
       sundayPrepEnd: str(fd, "sundayPrepEnd") ?? undefined,
       hardStop: str(fd, "hardStop") ?? undefined,
       windDownEnd: str(fd, "windDownEnd") ?? undefined,
-      pointsS: num("pointsS"),
-      pointsM: num("pointsM"),
-      pointsL: num("pointsL"),
-      weekdayBudget: num("weekdayBudget"),
-      weekendBudget: num("weekendBudget"),
-      meetingHoursPerPt: num("meetingHoursPerPt"),
+      wakingHours: num("wakingHours"),
       heavyMeetingHours: num("heavyMeetingHours"),
       lowEnergyFactor: num("lowEnergyFactor"),
       neglectDays: num("neglectDays"),

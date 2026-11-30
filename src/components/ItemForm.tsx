@@ -7,6 +7,8 @@ export interface ItemFormValue {
   notes: string | null;
   areaId: string;
   size: string;
+  minutes?: number | null;
+  repeatDays?: number | null;
   deadline: string | null;
   scheduledDay: string | null;
   horizon: string;
@@ -34,10 +36,19 @@ export function ItemForm({ item, areas, goals, back }: { item: ItemFormValue; ar
       <label>
         <span className="label">Size</span>
         <select name="size" defaultValue={item.size} className="input">
-          <option value="S">S · small</option>
-          <option value="M">M · medium</option>
-          <option value="L">L · large</option>
+          <option value="XS">XS · about 30 minutes</option>
+          <option value="S">S · 1 to 2 hours</option>
+          <option value="M">M · about 4 hours</option>
+          <option value="L">L · longer (set hours)</option>
         </select>
+      </label>
+      <label>
+        <span className="label">Hours, for L</span>
+        <input type="number" name="hours" min="0" step="0.5" defaultValue={item.minutes ? item.minutes / 60 : ""} placeholder="8" className="input" />
+      </label>
+      <label>
+        <span className="label">Repeats every (days)</span>
+        <input type="number" name="repeatDays" min="0" step="1" defaultValue={item.repeatDays ?? ""} placeholder="Doesn't repeat" className="input" />
       </label>
       <label>
         <span className="label">Status</span>

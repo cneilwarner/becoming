@@ -1,15 +1,16 @@
 // Pure capacity maths, shared by the planner screens and the tests.
 
-export type Size = "S" | "M" | "L";
+export type Size = "XS" | "S" | "M" | "L";
+export const SIZES: Size[] = ["XS", "S", "M", "L"];
 export type Energy = "low" | "okay" | "high";
 
+/** All amounts are minutes. A day's room is its waking hours, less its meetings. */
 export interface CapacitySettings {
-  pointsS: number;
-  pointsM: number;
-  pointsL: number;
-  weekdayBudget: number;
-  weekendBudget: number;
-  meetingHoursPerPt: number;
+  minutesXS: number;
+  minutesS: number;
+  minutesM: number;
+  minutesL: number;
+  wakingHours: number;
   heavyMeetingHours: number;
   lowEnergyFactor: number;
 }
@@ -18,7 +19,9 @@ export interface DayItem {
   id: string;
   title: string;
   size: Size;
-  /** Set on a piece of a split item: its own points, instead of its size's. */
+  /** The user's own estimate in minutes (large items). */
+  minutes?: number | null;
+  /** Set on a piece of a split item: its own minutes. */
   points?: number | null;
   isWork: boolean;
   deadline: string | null;
@@ -27,7 +30,7 @@ export interface DayItem {
 export interface DayCapacityInput {
   weekday: number; // 0 = Sunday
   isWorkDay: boolean;
-  meetingHours: number; // hours blocked on the calendars that fall outside protected anchors
+  meetingHours: number; // timed calendar events that day
   energy: Energy | null;
   items: DayItem[];
 }
@@ -38,33 +41,46 @@ export interface Warning {
 }
 
 export interface DayCapacity {
+  /** Waking minutes in the day. */
   baseBudget: number;
+  /** Minutes of meetings. */
   meetingDeduction: number;
   energyDeduction: number;
+  /** Minutes left for to-dos after meetings (and low energy). */
   budget: number;
+  /** Minutes of to-dos on the day. */
   used: number;
   remaining: number;
   heavyMeetings: boolean;
   warnings: Warning[];
 }
 
-export function sizePoints(size: Size, s: CapacitySettings): number {
-  return size === "L" ? s.pointsL : size === "M" ? s.pointsM : s.pointsS;
+export function sizeMinutes(size: string, s: CapacitySettings): number {
+  return size === "L" ? s.minutesL : size === "M" ? s.minutesM : size === "XS" ? s.minutesXS : s.minutesS;
 }
 
-/** An item's points: its own when it is a piece of a split item, else its size's. */
-export function itemPoints(item: { size: string; points?: number | null }, s: CapacitySettings): number {
-  return item.points ?? sizePoints(item.size as Size, s);
+/** An item's full length: its own estimate, else its size's. */
+export function fullMinutes(item: { size: string; minutes?: number | null }, s: CapacitySettings): number {
+  return item.minutes ?? sizeMinutes(item.size, s);
+}
+
+/** Minutes a row takes: a split piece's own share, else the whole item. */
+export function itemPoints(item: { size: string; minutes?: number | null; points?: number | null }, s: CapacitySettings): number {
+  return item.points ?? fullMinutes(item, s);
+}
+
+/** "1.5h", "30m", "12h". */
+export function fmtHours(minutes: number): string {
+  if (minutes > 0 && minutes < 60) return `${Math.round(minutes)}m`;
+  const h = Math.round((minutes / 60) * 10) / 10;
+  return `${h}h`;
 }
 
 export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCapacity {
-  const isWeekend = input.weekday === 0 || input.weekday === 6;
-  const baseBudget = isWeekend ? s.weekendBudget : s.weekdayBudget;
-  const meetingDeduction =
-    s.meetingHoursPerPt > 0 ? Math.floor(input.meetingHours / s.meetingHoursPerPt) : 0;
+  const baseBudget = Math.round(s.wakingHours * 60);
+  const meetingDeduction = Math.round(input.meetingHours * 60);
   const afterMeetings = Math.max(0, baseBudget - meetingDeduction);
-  const budget =
-    input.energy === "low" ? Math.floor(afterMeetings * s.lowEnergyFactor) : afterMeetings;
+  const budget = input.energy === "low" ? Math.floor(afterMeetings * s.lowEnergyFactor) : afterMeetings;
   const energyDeduction = afterMeetings - budget;
   const used = input.items.reduce((sum, i) => sum + itemPoints(i, s), 0);
   const heavyMeetings = input.meetingHours >= s.heavyMeetingHours;
@@ -84,7 +100,7 @@ export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCa
     });
   }
   if (used > budget) {
-    warnings.push({ kind: "overbudget", message: `Over budget by ${used - budget} pt` });
+    warnings.push({ kind: "overbudget", message: `Over by ${fmtHours(used - budget)}` });
   }
   const workItems = input.items.filter((i) => i.isWork);
   if (workItems.length && !input.isWorkDay) {

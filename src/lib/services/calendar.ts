@@ -15,6 +15,8 @@ export interface CalendarEvent {
   start: string; // HH:MM
   end: string; // HH:MM
   allDay?: boolean;
+  /** Part of a repeating series (a regular meeting), as opposed to a one-off. */
+  recurring?: boolean;
 }
 
 export interface CalendarProvider {
@@ -90,7 +92,8 @@ export class StubCalendarProvider implements CalendarProvider {
         const isWeekend = wd === 0 || wd === 6;
         if (!(extra.calendar === "work" && isWeekend)) templates.push(extra);
       }
-      templates.forEach((t, i) => out.push({ id: `stub-${day}-${i}`, day, ...t }));
+      const extra = templates.length > daily.length + WEEKLY[wd].length ? templates[templates.length - 1] : null;
+      templates.forEach((t, i) => out.push({ id: `stub-${day}-${i}`, day, ...t, recurring: t !== extra }));
     }
     return out;
   }

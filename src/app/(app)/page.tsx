@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { addDays, fmtDay, fmtTime, minutesOf, todayStr } from "@/lib/dates";
 import { buildDays, getSettings } from "@/lib/planner";
-import { suggestMoves, type Size } from "@/lib/capacity";
+import { fmtHours, suggestMoves, type Size } from "@/lib/capacity";
 import { CALENDAR_LABEL } from "@/lib/services/calendar";
 import { CapacityBar, Empty, Warnings } from "@/components/bits";
 import { ItemRow } from "@/components/ItemRow";
@@ -31,7 +31,7 @@ export default async function TodayPage() {
   const moves =
     plan.energy === "low" && overBy > 0
       ? suggestMoves(
-          active.map((i) => ({ id: i.id, title: i.title, size: i.size as Size, isWork: i.area.isWork, deadline: i.deadline })),
+          active.map((i) => ({ id: i.id, title: i.title, size: i.size as Size, minutes: i.minutes, points: i.points, isWork: i.area.isWork, deadline: i.deadline })),
           overBy,
           days.slice(1).map((d) => ({ day: d.day, remaining: d.capacity.remaining })),
           settings,
@@ -63,10 +63,10 @@ export default async function TodayPage() {
               </div>
             </div>
             <p className="mb-3 text-xs text-muted">
-              Budget {plan.capacity.baseBudget} pt
-              {plan.capacity.meetingDeduction > 0 && ` − ${plan.capacity.meetingDeduction} for ${plan.meetingHours.toFixed(1)}h of meetings`}
-              {plan.capacity.energyDeduction > 0 && ` − ${plan.capacity.energyDeduction} for low energy`}
-              {" "}= {plan.capacity.budget} pt.
+              {fmtHours(plan.capacity.baseBudget)} awake
+              {plan.capacity.meetingDeduction > 0 && ` − ${fmtHours(plan.capacity.meetingDeduction)} of meetings`}
+              {plan.capacity.energyDeduction > 0 && ` − ${fmtHours(plan.capacity.energyDeduction)} for low energy`}
+              {" "}= {fmtHours(plan.capacity.budget)} for to-dos.
             </p>
             {plan.items.length ? (
               <div className="divide-y divide-line">
@@ -76,7 +76,7 @@ export default async function TodayPage() {
               </div>
             ) : (
               <Empty>
-                Nothing scheduled for today. Pull something in from the <Link href="/week" className="underline">week planner</Link>, or enjoy the space.
+                Nothing scheduled for today. Pull something in from the <Link href="/plan" className="underline">week planner</Link>, or enjoy the space.
               </Empty>
             )}
             <div className="mt-3">
@@ -161,7 +161,7 @@ export default async function TodayPage() {
               </ul>
             ) : (
               <Empty>
-                None placed today. Place exercise, cleaning and reading on the <Link href="/week" className="underline">week planner</Link>.
+                None placed today. Place exercise, cleaning and reading on the <Link href="/plan" className="underline">week planner</Link>.
               </Empty>
             )}
           </div>

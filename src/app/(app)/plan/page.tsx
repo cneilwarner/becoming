@@ -1,0 +1,179 @@
+import { prisma } from "@/lib/db";
+import { addDays, minutesOf, todayStr, weekStart } from "@/lib/dates";
+import { buildWeek, getSettings, type ItemWithArea } from "@/lib/planner";
+import { itemPoints } from "@/lib/capacity";
+import { startBy } from "@/lib/startBy";
+import { getCalendarProvider, type CalendarEvent } from "@/lib/services/calendar";
+import {
+  bucketOf,
+  dayMonth,
+  dow3,
+  eventGroup,
+  groupOf,
+  monthDay,
+  shortTime,
+  statusLine,
+  tileNote,
+  type Group,
+} from "@/lib/planView";
+import { PlanBoard, type PlanEvent, type PlanRow, type PlanTile } from "@/components/PlanBoard";
+
+/** How many weeks after this one Coming up lists, before "Later". */
+const WEEKS_SHOWN = 4;
+
+/** "part 1 of 2" labels for items split across days, numbered in day order. */
+async function partLabels(items: { id: string; partOf: string | null; points: number | null }[]): Promise<Map<string, string>> {
+  const roots = [...new Set(items.filter((i) => i.partOf || i.points !== null).map((i) => i.partOf ?? i.id))];
+  if (!roots.length) return new Map();
+  const rows = await prisma.item.findMany({
+    where: { OR: [{ id: { in: roots } }, { partOf: { in: roots } }], status: { in: ["active", "done"] } },
+    select: { id: true, partOf: true, scheduledDay: true, createdAt: true },
+  });
+  const out = new Map<string, string>();
+  for (const root of roots) {
+    const g = rows
+      .filter((r) => (r.partOf ?? r.id) === root)
+      .sort((a, b) => (a.scheduledDay ?? "9999").localeCompare(b.scheduledDay ?? "9999") || a.createdAt.getTime() - b.createdAt.getTime());
+    if (g.length > 1) g.forEach((r, n) => out.set(r.id, `part ${n + 1} of ${g.length}`));
+  }
+  return out;
+}
+
+/** One-off events of a later week, with multi-day all-day events shown once ("Thu–Sat"). */
+function weekEvents(events: CalendarEvent[]): PlanEvent[] {
+  const timed = events.filter((e) => !e.allDay);
+  const allDay = new Map<string, CalendarEvent[]>();
+  for (const e of events.filter((e) => e.allDay)) allDay.set(e.title, [...(allDay.get(e.title) ?? []), e]);
+  const out: (PlanEvent & { sort: string })[] = [];
+  for (const [title, list] of allDay) {
+    const days = [...new Set(list.map((e) => e.day))].sort();
+    const when = days.length > 1 ? `${dow3(days[0])}–${dow3(days[days.length - 1])}` : dow3(days[0]);
+    out.push({ id: list[0].id, time: when, title: `${title}, all day`, group: null, sort: `${days[0]} 00:00` });
+  }
+  for (const e of timed) {
+    out.push({ id: e.id, time: `${dow3(e.day)} ${shortTime(e.start)}`, title: e.title, group: eventGroup(e), sort: `${e.day} ${e.start}` });
+  }
+  return out.sort((a, b) => a.sort.localeCompare(b.sort)).map((e) => ({ id: e.id, time: e.time, title: e.title, group: e.group }));
+}
+
+export default async function PlanPage() {
+  const today = todayStr();
+  const weekSun = weekStart(today);
+  const sat = addDays(weekSun, 6);
+  const laterDays = Array.from({ length: 7 * WEEKS_SHOWN }, (_, n) => addDays(weekSun, 7 + n));
+
+  const [settings, days, open, future] = await Promise.all([
+    getSettings(),
+    buildWeek(weekSun, today),
+    prisma.item.findMany({
+      where: {
+        status: { in: ["inbox", "active"] },
+        OR: [{ scheduledDay: null }, { scheduledDay: { lt: weekSun } }, { scheduledDay: { gt: sat } }],
+      },
+      include: { area: true },
+      orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    }),
+    getCalendarProvider().listEvents(laterDays),
+  ]);
+
+  const parts = await partLabels([...days.flatMap((d) => d.items), ...open]);
+  const tile = (i: ItemWithArea): PlanTile => {
+    const note = tileNote(i, today);
+    const part = parts.get(i.id);
+    return {
+      id: i.id,
+      title: i.title,
+      group: groupOf(i.area),
+      note: [note?.text, part].filter(Boolean).join(" · ") || null,
+      warn: !!note?.warn,
+      done: i.status === "done",
+      triage: i.status === "inbox",
+    };
+  };
+
+  const wakingMinutes = settings.wakingHours * 60;
+  const dayRows: PlanRow[] = days.map((d) => {
+    const load: Partial<Record<Group, number>> = {};
+    for (const e of d.events.filter((e) => !e.allDay)) {
+      const g = eventGroup(e);
+      load[g] = (load[g] ?? 0) + minutesOf(e.end) - minutesOf(e.start);
+    }
+    for (const i of d.items) {
+      const g = groupOf(i.area);
+      load[g] = (load[g] ?? 0) + itemPoints(i, settings);
+    }
+    const events = [...d.events]
+      .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.localeCompare(b.start))
+      .map((e) =>
+        e.allDay
+          ? { id: e.id, time: "", title: `${e.title}, all day`, group: null }
+          : { id: e.id, time: shortTime(e.start), title: e.title, group: eventGroup(e) },
+      );
+    return {
+      key: `day:${d.day}`,
+      target: { day: d.day },
+      label: dow3(d.day),
+      sub: d.isToday ? "Today" : dayMonth(d.day),
+      today: d.isToday,
+      load,
+      events,
+      tiles: d.items.map(tile),
+      empty: "Nothing planned",
+    };
+  });
+
+  const buckets = open.map((i) => ({ i, b: bucketOf({ ...i, startBy: i.size === "L" ? startBy(i) : null }, weekSun, WEEKS_SHOWN) }));
+  const inBucket = (test: (b: (typeof buckets)[number]["b"]) => boolean) => buckets.filter((x) => test(x.b)).map((x) => x.i);
+
+  const thisWeek = inBucket((b) => b.kind === "thisWeek");
+  dayRows.push({
+    key: "thisWeek",
+    target: { week: weekSun },
+    label: "No day yet",
+    sub: "due this week",
+    soft: true,
+    events: [],
+    tiles: thisWeek.map(tile),
+    empty: "",
+  });
+
+  const ahead: PlanRow[] = Array.from({ length: WEEKS_SHOWN }, (_, n) => {
+    const sun = addDays(weekSun, 7 * (n + 1));
+    const evs = future.filter((e) => e.day >= sun && e.day <= addDays(sun, 6) && !e.recurring);
+    return {
+      key: `week:${sun}`,
+      target: { week: sun },
+      label: n === 0 ? "Next week" : `Week of ${monthDay(sun)}`,
+      sub: n === 0 ? `Week of ${monthDay(sun)}` : "",
+      events: weekEvents(evs),
+      tiles: inBucket((b) => b.kind === "week" && b.week === sun).map(tile),
+      empty: "Nothing due",
+      wide: true,
+    };
+  });
+  const later = inBucket((b) => b.kind === "later");
+  if (later.length) ahead.push({ key: "later", target: null, label: "Later", sub: "", events: [], tiles: later.map(tile), empty: "", wide: true });
+  ahead.push({ key: "noDate", target: { noDate: true }, label: "No date", sub: "", events: [], tiles: inBucket((b) => b.kind === "noDate").map(tile), empty: "", wide: true });
+
+  const status = statusLine(
+    days.map((d) => {
+      const meetings = d.events.filter((e) => !e.allDay).reduce((n, e) => n + minutesOf(e.end) - minutesOf(e.start), 0);
+      const items = d.items.reduce((n, i) => n + itemPoints(i, settings), 0);
+      const openMin = d.items.filter((i) => i.status === "active").reduce((n, i) => n + itemPoints(i, settings), 0);
+      return { day: d.day, booked: meetings + items, open: openMin, room: d.capacity.budget };
+    }),
+    thisWeek.reduce((n, i) => n + itemPoints(i, settings), 0),
+    today,
+  );
+
+  return (
+    <PlanBoard
+      weekSun={weekSun}
+      wakingMinutes={wakingMinutes}
+      status={status}
+      week={dayRows}
+      triage={inBucket((b) => b.kind === "triage").map(tile)}
+      ahead={ahead}
+    />
+  );
+}

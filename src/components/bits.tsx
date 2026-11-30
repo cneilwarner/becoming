@@ -1,10 +1,10 @@
-import type { Warning } from "@/lib/capacity";
+import { fmtHours, type Warning } from "@/lib/capacity";
 
 export function SizeBadge({ size }: { size: string }) {
   const tone =
     size === "L" ? "bg-ink text-panel" : size === "M" ? "bg-line text-ink" : "border border-line text-muted";
   return (
-    <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-semibold ${tone}`}>
+    <span className={`inline-flex h-5 min-w-5 px-0.5 shrink-0 items-center justify-center rounded text-[11px] font-semibold ${tone}`}>
       {size}
     </span>
   );
@@ -35,7 +35,7 @@ export function CapacityBar({ used, budget }: { used: number; budget: number }) 
         />
       </div>
       <div className={`mt-1 text-[11px] ${over ? "font-medium text-warn" : "text-muted"}`}>
-        {used} / {budget} pt
+        {fmtHours(used)} of {fmtHours(budget)}
       </div>
     </div>
   );

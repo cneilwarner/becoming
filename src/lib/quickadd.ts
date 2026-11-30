@@ -7,6 +7,10 @@ import type { Size } from "./capacity";
 export interface QuickAddResult {
   title: string;
   size: Size;
+  /** An hours estimate typed with the item, e.g. "12h", in minutes. */
+  minutes: number | null;
+  /** "every week", "weekly", "every 3 days": days between repeats. */
+  repeatDays: number | null;
   scheduledDay: string | null;
   deadline: string | null;
   areaSlug: string | null;
@@ -69,7 +73,9 @@ function resolveMonthDay(month: number, day: number, today: string): string | nu
 
 export function parseQuickAdd(input: string, today: string): QuickAddResult {
   let tokens = input.trim().split(/\s+/).filter(Boolean);
-  let size: Size = "M";
+  let size: Size = "S";
+  let minutes: number | null = null;
+  let repeatDays: number | null = null;
   let scheduledDay: string | null = null;
   let deadline: string | null = null;
   let areaSlug: string | null = null;
@@ -96,9 +102,43 @@ export function parseQuickAdd(input: string, today: string): QuickAddResult {
     const last = tokens[tokens.length - 1];
     const prev = tokens[tokens.length - 2]?.toLowerCase();
 
-    if (/^(s|m|l)$/i.test(last)) {
+    if (/^(xs|s|m|l)$/i.test(last)) {
       size = last.toUpperCase() as Size;
       tokens.pop();
+      changed = true;
+      continue;
+    }
+
+    // "12h", "1.5h", "45m": an estimate; anything over 4 hours is a large item.
+    const est = last.match(/^(\d+(?:\.\d+)?)(h|hr|hrs|hours?|m|min|mins)$/i);
+    if (est) {
+      const n = parseFloat(est[1]);
+      minutes = Math.round(est[2].toLowerCase().startsWith("h") ? n * 60 : n);
+      size = minutes <= 45 ? "XS" : minutes <= 120 ? "S" : minutes <= 240 ? "M" : "L";
+      if (size !== "L") minutes = null;
+      tokens.pop();
+      changed = true;
+      continue;
+    }
+
+    // "weekly", "daily", "every week", "every 2 weeks", "every 3 days"
+    const lw = last.toLowerCase();
+    if (lw === "weekly" || lw === "daily") {
+      repeatDays = lw === "weekly" ? 7 : 1;
+      tokens.pop();
+      changed = true;
+      continue;
+    }
+    if (prev === "every" && /^(day|week|month)$/.test(lw)) {
+      repeatDays = lw === "day" ? 1 : lw === "week" ? 7 : 30;
+      tokens.splice(tokens.length - 2, 2);
+      changed = true;
+      continue;
+    }
+    const third = tokens[tokens.length - 3]?.toLowerCase();
+    if (third === "every" && prev && /^\d+$/.test(prev) && /^(days?|weeks?)$/.test(lw)) {
+      repeatDays = parseInt(prev, 10) * (lw.startsWith("week") ? 7 : 1);
+      tokens.splice(tokens.length - 3, 3);
       changed = true;
       continue;
     }
@@ -146,5 +186,5 @@ export function parseQuickAdd(input: string, today: string): QuickAddResult {
     }
   }
 
-  return { title, size, scheduledDay, deadline, areaSlug, goalShort };
+  return { title, size, minutes, repeatDays, scheduledDay, deadline, areaSlug, goalShort };
 }

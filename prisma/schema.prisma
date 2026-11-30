@@ -49,13 +49,16 @@ model Item {
   areaId       String
   area         Area      @relation(fields: [areaId], references: [id])
   deadline     String?
-  size         String    @default("M") // S | M | L
-  points       Int? // set when a large item is split across days: this piece's points (else from size)
+  size         String    @default("S") // XS (~30 min) | S (1-2 h) | M (~4 h) | L (longer: see minutes)
+  minutes      Int? // the user's own estimate, in minutes (used for L items); else the size's default
+  points       Int? // set when a large item is split across days: this piece's minutes (else the item's)
   partOf       String? // a split piece: the item it was split from
   parent       Item?     @relation("ItemParts", fields: [partOf], references: [id], onDelete: Cascade)
   parts        Item[]    @relation("ItemParts")
   horizon      String    @default("later") // week | month | quarter | later
   scheduledDay String?
+  weekOf       String? // Sunday of the week it is planned for, when dragged onto a future week without a day
+  repeatDays   Int? // repeating to-do: when done, the next one is due this many days later
   rolledFrom   String? // first day it was pinned to, once it rolls over unfinished
   source       String    @default("manual") // manual | granola | syllabus
   sourceRef    String? // id of the meeting / syllabus line, for de-duplication
@@ -155,6 +158,13 @@ model Settings {
   sundayPrepEnd     String  @default("16:00")
   hardStop          String  @default("21:00")
   windDownEnd       String  @default("22:00")
+  // Sizes and the day, in minutes / hours. A day's room is its waking hours minus meetings.
+  minutesXS         Int     @default(30)
+  minutesS          Int     @default(90)
+  minutesM          Int     @default(240)
+  minutesL          Int     @default(480) // an L with no estimate of its own
+  wakingHours       Float   @default(16)
+  // Older point-based settings, no longer used.
   pointsS           Int     @default(1)
   pointsM           Int     @default(2)
   pointsL           Int     @default(4)

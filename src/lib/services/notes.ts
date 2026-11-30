@@ -131,8 +131,8 @@ export function extractActionItems(text: string, refPrefix: string): ProposedIte
 export function guessSize(title: string): Size {
   const t = title.toLowerCase();
   if (/\b(write( up)?|draft|brief|proposal|plan|build|prepare|file|paper|report)\b/.test(t)) {
-    return /\b(short|quick|note)\b/.test(t) ? "S" : "M";
+    return /\b(short|quick|note)\b/.test(t) ? "XS" : "S";
   }
-  if (/\b(send|email|cancel|swap|review|reply|book|call|pull|check)\b/.test(t)) return "S";
-  return "M";
+  if (/\b(send|email|cancel|swap|review|reply|book|call|pull|check)\b/.test(t)) return "XS";
+  return "S";
 }
