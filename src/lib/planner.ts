@@ -5,7 +5,8 @@ import { addDays, todayStr, weekday, weekDays, minutesOf, daysBetween } from "./
 import { promotedHorizon, type Horizon } from "./horizon";
 import { dayCapacity, fullMinutes, type DayCapacity, type Energy, type Size, type Warning } from "./capacity";
 import { mergePiecesOnDay } from "./splitPieces";
-import { getCalendarProvider, eventHours, type CalendarEvent } from "./services/calendar";
+import { isWorkBlock } from "./planView";
+import { getCalendarProvider, coveredHours, type CalendarEvent } from "./services/calendar";
 
 export type ItemWithArea = Item & { area: Area };
 
@@ -124,8 +125,10 @@ export async function buildDays(days: string[], today = todayStr()): Promise<Day
     const dayItems = items.filter((i) => i.scheduledDay === day);
     const dayEvents = events.filter((e) => e.day === day).sort((a, b) => a.start.localeCompare(b.start));
     const timedEvents = dayEvents.filter((e) => !e.allDay);
-    const meetingHours = timedEvents.reduce((sum, e) => sum + eventHours(e), 0);
-    const workMeetingHours = timedEvents.filter((e) => e.calendar === "work").reduce((sum, e) => sum + eventHours(e), 0);
+    const meetingHours = coveredHours(timedEvents);
+    const workEvents = timedEvents.filter((e) => e.calendar === "work" || isWorkBlock(e));
+    const workMeetingHours = coveredHours(workEvents.filter((e) => !isWorkBlock(e)));
+    const workHoursCovered = coveredHours(workEvents);
     const energy = (energies.find((e) => e.day === day)?.level as Energy) ?? null;
     const wd = weekday(day);
     const capacity = dayCapacity(
@@ -134,6 +137,7 @@ export async function buildDays(days: string[], today = todayStr()): Promise<Day
         isWorkDay: isWorkDay(day, s),
         meetingHours,
         workMeetingHours,
+        workHoursCovered,
         energy,
         items: dayItems
           .filter((i) => i.status === "active")
