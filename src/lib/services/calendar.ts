@@ -122,3 +122,26 @@ export function getCalendarProvider(): CalendarProvider {
   if (process.env.VERCEL || process.env.NODE_ENV === "production") return new EmptyCalendarProvider();
   return new StubCalendarProvider();
 }
+
+/**
+ * Hours of the day the timed events cover. Overlapping events count once, so a
+ * meeting held inside a longer block (e.g. a "work from" day) isn't added twice.
+ */
+export function coveredHours(events: CalendarEvent[]): number {
+  return coveredMinutes(events.filter((e) => !e.allDay).map((e) => ({ start: minutesOf(e.start), end: minutesOf(e.end) }))) / 60;
+}
+
+export function coveredMinutes(spans: { start: number; end: number }[]): number {
+  const sorted = spans.filter((s) => s.end > s.start).sort((a, b) => a.start - b.start);
+  let total = 0;
+  let curStart = -1;
+  let curEnd = -1;
+  for (const s of sorted) {
+    if (s.start > curEnd) {
+      total += curEnd - curStart;
+      curStart = s.start;
+      curEnd = s.end;
+    } else if (s.end > curEnd) curEnd = s.end;
+  }
+  return total + (curEnd - curStart);
+}

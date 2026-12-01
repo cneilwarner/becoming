@@ -3,7 +3,7 @@ import { addDays, fmtTime, minutesOf, nowMinutes, todayStr, weekStart, weekday }
 import { buildWeek, getSettings, type ItemWithArea } from "@/lib/planner";
 import { itemPoints } from "@/lib/capacity";
 import { earlyStart } from "@/lib/startBy";
-import { getCalendarProvider, type CalendarEvent } from "@/lib/services/calendar";
+import { coveredMinutes, getCalendarProvider, type CalendarEvent } from "@/lib/services/calendar";
 import {
   bucketOf,
   dayMonth,
@@ -99,9 +99,15 @@ export default async function PlanPage() {
   const loads = new Map<string, Partial<Record<Group, number>>>();
   const dayRows: PlanRow[] = days.map((d) => {
     const load: Partial<Record<Group, number>> = {};
-    for (const e of d.events.filter((e) => !e.allDay)) {
-      const g = eventGroup(e);
-      load[g] = (load[g] ?? 0) + minutesOf(e.end) - minutesOf(e.start);
+    // Meetings by group; time already counted for an earlier group isn't counted again.
+    const timed = d.events.filter((e) => !e.allDay).map((e) => ({ g: eventGroup(e), start: minutesOf(e.start), end: minutesOf(e.end) }));
+    const counted: { start: number; end: number }[] = [];
+    for (const g of ["work", "school", "vol", "life"] as Group[]) {
+      const spans = timed.filter((t) => t.g === g);
+      if (!spans.length) continue;
+      const before = coveredMinutes(counted);
+      counted.push(...spans);
+      load[g] = coveredMinutes(counted) - before;
     }
     for (const i of d.items) {
       const g = groupOf(i.area);
