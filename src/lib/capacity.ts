@@ -35,6 +35,8 @@ export interface DayCapacityInput {
   meetingHours: number; // timed calendar events that day
   /** The part of meetingHours that is day-job meetings. */
   workMeetingHours?: number;
+  /** Hours covered by day-job meetings plus "Work from …" blocks (work time, not meetings). */
+  workHoursCovered?: number;
   energy: Energy | null;
   items: DayItem[];
 }
@@ -87,15 +89,19 @@ export function fmtHours(minutes: number): string {
 /**
  * A work day always holds the day job's hours (8 by default), whatever is planned.
  * Work meetings and work to-dos fill that block first; only what goes past it takes
- * more of the day. Other meetings and to-dos come out of the hours that are left.
+ * more of the day. A "Work from …" calendar block counts as work time, so it can
+ * make the block longer, and work to-dos fit inside it. Other meetings and to-dos come out of the hours that are left.
  */
 export function dayCapacity(input: DayCapacityInput, s: CapacitySettings): DayCapacity {
   const baseBudget = Math.round(s.wakingHours * 60);
   const meetingDeduction = Math.round(input.meetingHours * 60);
   const floor = input.isWorkDay ? Math.round((s.workHours ?? 0) * 60) : 0;
   const workMeetings = Math.min(meetingDeduction, Math.round((input.workMeetingHours ?? 0) * 60));
-  const workSlack = Math.max(0, floor - workMeetings);
-  const afterMeetings = Math.max(0, baseBudget - (meetingDeduction - workMeetings) - Math.max(floor, workMeetings));
+  // A "Work from …" block is work time: it stretches the work block, and work to-dos fit inside it.
+  const workCovered = Math.max(workMeetings, Math.min(meetingDeduction, Math.round((input.workHoursCovered ?? 0) * 60)));
+  const workBlock = Math.max(floor, workCovered);
+  const workSlack = Math.max(0, workBlock - workMeetings);
+  const afterMeetings = Math.max(0, baseBudget - (meetingDeduction - workCovered) - workBlock);
   const budget = input.energy === "low" ? Math.floor(afterMeetings * s.lowEnergyFactor) : afterMeetings;
   const energyDeduction = afterMeetings - budget;
   const workUsed = input.items.filter((i) => i.isWork).reduce((sum, i) => sum + itemPoints(i, s), 0);

@@ -32,8 +32,13 @@ const VOL = /\b(ihouse|identity house|intake|peer counsel\w*)\b/i;
  * GUESS: a meeting's group. Work-calendar events are Work; personal ones are School
  * when they look like a class, Volunteering for Identity House, otherwise Life.
  */
+/** A "Work from Joel's" style block: time spent working somewhere, not a meeting. */
+export function isWorkBlock(e: { title: string }): boolean {
+  return /^\s*work(ing)?\s+(from|at)\b/i.test(e.title);
+}
+
 export function eventGroup(e: { calendar: string; title: string }): Group {
-  if (e.calendar === "work") return "work";
+  if (e.calendar === "work" || isWorkBlock(e)) return "work";
   if (VOL.test(e.title)) return "vol";
   if (SCHOOL.test(e.title)) return "school";
   return "life";

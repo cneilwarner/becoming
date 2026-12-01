@@ -12,6 +12,7 @@ import {
   freeMinutes,
   freeText,
   groupOf,
+  isWorkBlock,
   monthDay,
   shortTime,
   statusLine,
@@ -100,7 +101,7 @@ export default async function PlanPage() {
   const dayRows: PlanRow[] = days.map((d) => {
     const load: Partial<Record<Group, number>> = {};
     // Meetings by group; time already counted for an earlier group isn't counted again.
-    const timed = d.events.filter((e) => !e.allDay).map((e) => ({ g: eventGroup(e), start: minutesOf(e.start), end: minutesOf(e.end) }));
+    const timed = d.events.filter((e) => !e.allDay).map((e) => ({ g: eventGroup(e), block: isWorkBlock(e), start: minutesOf(e.start), end: minutesOf(e.end) }));
     const counted: { start: number; end: number }[] = [];
     for (const g of ["work", "school", "vol", "life"] as Group[]) {
       const spans = timed.filter((t) => t.g === g);
@@ -109,12 +110,18 @@ export default async function PlanPage() {
       counted.push(...spans);
       load[g] = coveredMinutes(counted) - before;
     }
+    let workTodos = 0;
     for (const i of d.items) {
       const g = groupOf(i.area);
-      load[g] = (load[g] ?? 0) + itemPoints(i, settings);
+      if (g === "work") workTodos += itemPoints(i, settings);
+      else load[g] = (load[g] ?? 0) + itemPoints(i, settings);
     }
-    // A work day always holds the day job's hours, planned or not.
-    if (settings.workDays.includes(weekday(d.day))) load.work = Math.max(load.work ?? 0, settings.workHours * 60);
+    // A work day always holds the day job's hours, planned or not. "Work from …" blocks
+    // are work time: work to-dos fit inside them, only meetings take room from them.
+    const workMeetings = coveredMinutes(timed.filter((t) => t.g === "work" && !t.block));
+    const floor = settings.workDays.includes(weekday(d.day)) ? settings.workHours * 60 : 0;
+    const work = Math.max(floor, load.work ?? 0, workMeetings + workTodos);
+    if (work) load.work = work;
     loads.set(d.day, load);
     const events = [...d.events]
       .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.localeCompare(b.start))
