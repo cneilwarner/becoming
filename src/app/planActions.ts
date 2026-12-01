@@ -227,3 +227,29 @@ export async function placeAllTriage(weekSun: string): Promise<{ kept: number; p
   revalidatePath("/", "layout");
   return { kept: inbox.length, placed: res.placed, leftOver: res.leftOver, undo: res.undo };
 }
+
+export type RemovedRows = { id: string; status: string }[];
+
+/**
+ * The × on a to-do in This week: drop the whole to-do, with every unfinished piece of
+ * it on other days. Returns what it changed so the board can undo it.
+ */
+export async function removeFromWeek(id: string): Promise<RemovedRows> {
+  await requireOwner();
+  const row = await prisma.item.findUniqueOrThrow({ where: { id }, select: { id: true, partOf: true } });
+  const root = rootOf(row);
+  const rows = await prisma.item.findMany({
+    where: { OR: [{ id }, { id: root, status: { in: ["active", "inbox"] } }, { partOf: root, status: { in: ["active", "inbox"] } }] },
+    select: { id: true, status: true },
+  });
+  await prisma.item.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { status: "dismissed" } });
+  revalidatePath("/", "layout");
+  return rows;
+}
+
+/** Undo removeFromWeek. */
+export async function restoreRemoved(rows: RemovedRows) {
+  await requireOwner();
+  for (const r of rows) await prisma.item.update({ where: { id: r.id }, data: { status: r.status } });
+  revalidatePath("/", "layout");
+}

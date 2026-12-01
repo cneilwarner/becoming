@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { checkIn, quickAdd, setItemStatus, toggleRoutineKept } from "@/app/actions";
-import { placeAllTriage, planItem, rebalanceWeek, restorePlan, type PlanTarget } from "@/app/planActions";
+import { placeAllTriage, planItem, rebalanceWeek, removeFromWeek, restorePlan, restoreRemoved, type PlanTarget, type RemovedRows } from "@/app/planActions";
 import type { PlanUndo } from "@/lib/splitPieces";
 import { GROUPS, type Group } from "@/lib/planView";
 import { fmtHours } from "@/lib/capacity";
@@ -82,7 +82,7 @@ export function PlanBoard(props: {
   // Moves made here show at once, until the page comes back with them saved.
   const [moved, setMoved] = useState<Record<string, string>>({});
   const [gone, setGone] = useState<Set<string>>(new Set());
-  const [banner, setBanner] = useState<{ text: string; undo?: PlanUndo } | null>(null);
+  const [banner, setBanner] = useState<{ text: string; undo?: PlanUndo; removed?: RemovedRows } | null>(null);
   const [pending, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
 
@@ -124,6 +124,14 @@ export function PlanBoard(props: {
     });
   };
 
+  const remove = (t: PlanTile) => {
+    setGone((g) => new Set(g).add(t.id));
+    start(async () => {
+      const removed = await removeFromWeek(t.id);
+      setBanner({ text: `Deleted ${t.title}.`, removed });
+    });
+  };
+
   const rebalance = () =>
     start(async () => {
       const r = await rebalanceWeek(weekSun);
@@ -138,9 +146,10 @@ export function PlanBoard(props: {
       setBanner({ text: `Kept ${r.kept}, put ${r.placed} on a day.${left}`, undo: r.undo });
     });
 
-  const undo = (u: PlanUndo) =>
+  const undo = (b: NonNullable<typeof banner>) =>
     start(async () => {
-      await restorePlan(u);
+      if (b.undo) await restorePlan(b.undo);
+      if (b.removed) await restoreRemoved(b.removed);
       setBanner(null);
     });
 
@@ -176,8 +185,8 @@ export function PlanBoard(props: {
       {banner && (
         <div className="pl-banner" role="status">
           <span>{banner.text}</span>
-          {banner.undo && (
-            <button type="button" className="pl-link" onClick={() => undo(banner.undo!)}>
+          {(banner.undo || banner.removed) && (
+            <button type="button" className="pl-link" onClick={() => undo(banner)}>
               Undo
             </button>
           )}
@@ -205,7 +214,7 @@ export function PlanBoard(props: {
 
       <div className="pl-list">
         {props.week.map((r) => (
-          <Row key={r.key} row={r} tiles={tilesFor(r.key)} {...{ shown, wakingMinutes, over, setOver, drop, filtering: filter.size > 0 }} />
+          <Row key={r.key} row={r} tiles={tilesFor(r.key)} onRemove={remove} {...{ shown, wakingMinutes, over, setOver, drop, filtering: filter.size > 0 }} />
         ))}
       </div>
 
@@ -249,6 +258,7 @@ function Row({
   setOver,
   drop,
   filtering,
+  onRemove,
 }: {
   row: PlanRow;
   tiles: PlanTile[];
@@ -258,6 +268,8 @@ function Row({
   setOver: (k: string | null) => void;
   drop: (row: PlanRow, id: string) => void;
   filtering: boolean;
+  /** This week only: a quiet × on hover deletes the to-do. */
+  onRemove?: (t: PlanTile) => void;
 }) {
   const visible = tiles.filter((t) => shown(t.group));
   const cls = ["pl-row", row.today && "today", row.soft && "soft", row.wide && "wide", over === row.key && "drop"].filter(Boolean).join(" ");
@@ -305,7 +317,7 @@ function Row({
       </div>
       <div className="pl-tds">
         {visible.map((t) => (
-          <Tile key={t.id} t={t} />
+          <Tile key={t.id} t={t} onRemove={onRemove && (() => onRemove(t))} />
         ))}
         {!visible.length && !filtering && row.empty && <span className="pl-empty">{row.empty}</span>}
       </div>
@@ -319,7 +331,7 @@ function hoursTitle(load: Partial<Record<Group, number>>) {
   return `${h}h booked`;
 }
 
-function Tile({ t, onDismiss }: { t: PlanTile; onDismiss?: () => void }) {
+function Tile({ t, onDismiss, onRemove }: { t: PlanTile; onDismiss?: () => void; onRemove?: () => void }) {
   return (
     <div
       className={`pl-todo${t.done ? " done" : ""}`}
@@ -336,6 +348,11 @@ function Tile({ t, onDismiss }: { t: PlanTile; onDismiss?: () => void }) {
       {t.note && <span className={`pl-note${t.warn ? " warn" : ""}`}>{t.note}</span>}
       {onDismiss && (
         <button className="pl-x" type="button" aria-label={`Dismiss ${t.title}`} onClick={onDismiss}>
+          &times;
+        </button>
+      )}
+      {onRemove && (
+        <button className="pl-x pl-hx" type="button" aria-label={`Delete ${t.title}`} title="Delete" onClick={onRemove}>
           &times;
         </button>
       )}
