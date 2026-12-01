@@ -167,6 +167,7 @@ body {
 .plan .pl-empty { font-size: 13.5px; color: var(--faint); padding-top: 2px; }
 .plan .pl-triage { border: 1px dashed #3a423c; border-radius: 12px; padding: 16px 28px 18px; margin-top: 40px; }
 .plan .pl-triage-hd { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.plan .pl-triage input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); flex: none; cursor: pointer; }
 .plan .pl-hint { font-size: 13px; color: var(--muted); }
 .plan .pl-sec2 { margin-top: 64px; }
 .plan.pl-busy { cursor: progress; }

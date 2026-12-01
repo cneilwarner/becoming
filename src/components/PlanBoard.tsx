@@ -124,6 +124,15 @@ export function PlanBoard(props: {
     });
   };
 
+  // Done before it was ever sorted: tick it off straight from Triage.
+  const [doneNow, setDoneNow] = useState<Set<string>>(new Set());
+  const finish = (id: string) => {
+    setDoneNow((d) => new Set(d).add(id));
+    start(async () => {
+      await setItemStatus(id, "done");
+    });
+  };
+
   const remove = (t: PlanTile) => {
     setGone((g) => new Set(g).add(t.id));
     start(async () => {
@@ -223,7 +232,7 @@ export function PlanBoard(props: {
           <div className="pl-triage-hd">
             <span className="pl-dn">Triage</span>
             <span className="pl-hint">
-              {triageTiles.length} to sort · drag onto a day or week, or × to dismiss
+              {triageTiles.length} to sort · drag onto a day or week, tick if done, or × to dismiss
             </span>
             <button className="pl-btn sm" type="button" onClick={placeAll} disabled={pending}>
               Place all {triageTiles.length}
@@ -231,7 +240,7 @@ export function PlanBoard(props: {
           </div>
           <div className="pl-tds">
             {triageTiles.filter((t) => shown(t.group)).map((t) => (
-              <Tile key={t.id} t={t} onDismiss={() => dismiss(t.id)} />
+              <Tile key={t.id} t={doneNow.has(t.id) ? { ...t, done: true } : t} onDone={() => finish(t.id)} onDismiss={() => dismiss(t.id)} />
             ))}
           </div>
         </div>
@@ -331,7 +340,7 @@ function hoursTitle(load: Partial<Record<Group, number>>) {
   return `${h}h booked`;
 }
 
-function Tile({ t, onDismiss, onRemove }: { t: PlanTile; onDismiss?: () => void; onRemove?: () => void }) {
+function Tile({ t, onDone, onDismiss, onRemove }: { t: PlanTile; onDone?: () => void; onDismiss?: () => void; onRemove?: () => void }) {
   return (
     <div
       className={`pl-todo${t.done ? " done" : ""}`}
@@ -342,6 +351,9 @@ function Tile({ t, onDismiss, onRemove }: { t: PlanTile; onDismiss?: () => void;
         e.dataTransfer.effectAllowed = "move";
       }}
     >
+      {onDone && (
+        <input type="checkbox" checked={t.done} disabled={t.done} aria-label={`Done: ${t.title}`} onChange={onDone} />
+      )}
       <Link href={`/items/${t.id}`} className="pl-nm" draggable={false}>
         {t.title}
       </Link>
