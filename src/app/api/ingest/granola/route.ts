@@ -142,6 +142,27 @@ export async function DELETE(req: Request) {
   if (denied) return denied;
   const source = new URL(req.url).searchParams.get("source");
   if (!source || !["syllabus", "granola"].includes(source)) return Response.json({ error: "source must be syllabus or granola" }, { status: 400 });
+  // ?source=granola&area=origin-social: clear that area's Granola meeting to-dos that aren't on a day yet
+  // (new or kept, i.e. everything in Triage). Chat or syllabus items sent through this route are left alone.
+  const area = new URL(req.url).searchParams.get("area");
+  if (area) {
+    const items = await prisma.item.findMany({
+      where: {
+        source: "granola",
+        sourceRef: { startsWith: "granola:not_" },
+        status: { in: ["inbox", "active"] },
+        scheduledDay: null,
+        weekOf: null,
+        area: { slug: area },
+      },
+      select: { id: true, title: true },
+    });
+    if (items.length) {
+      await prisma.item.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { status: "dismissed" } });
+      revalidatePath("/", "layout");
+    }
+    return Response.json({ dismissed: items.length, titles: items.map((i) => i.title) });
+  }
   const r = await prisma.item.updateMany({ where: { status: "inbox", source }, data: { status: "dismissed" } });
   if (r.count) revalidatePath("/", "layout");
   return Response.json({ dismissed: r.count });
