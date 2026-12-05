@@ -135,39 +135,13 @@ export async function POST(req: Request) {
   return Response.json({ created, skipped });
 }
 
-/**
- * Dismiss untriaged items from one source (e.g. a bad syllabus import): DELETE ?source=syllabus
- * Narrow it to some meetings with &meetings=<granola id>,<granola id> (and &since=YYYY-MM-DD for items
- * imported on or after that day). Items Neil already placed on a day are left alone in that case.
- */
+/** Dismiss untriaged items from one source (e.g. a bad syllabus import): DELETE ?source=syllabus */
 export async function DELETE(req: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "INGEST_TOKEN is not set" }, { status: 503 });
   const denied = unauthorized(req);
   if (denied) return denied;
   const source = new URL(req.url).searchParams.get("source");
   if (!source || !["syllabus", "granola"].includes(source)) return Response.json({ error: "source must be syllabus or granola" }, { status: 400 });
-  const params = new URL(req.url).searchParams;
-  const meetings = (params.get("meetings") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (meetings.length) {
-    const since = params.get("since");
-    if (since && !/^\d{4}-\d{2}-\d{2}$/.test(since)) return Response.json({ error: "since must be YYYY-MM-DD" }, { status: 400 });
-    const items = await prisma.item.findMany({
-      where: {
-        status: "inbox",
-        source,
-        scheduledDay: null,
-        weekOf: null,
-        OR: meetings.map((id) => ({ sourceRef: { startsWith: `granola:${id}:` } })),
-        ...(since ? { createdAt: { gte: new Date(`${since}T00:00:00Z`) } } : {}),
-      },
-      select: { id: true, title: true },
-    });
-    if (items.length) {
-      await prisma.item.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { status: "dismissed" } });
-      revalidatePath("/", "layout");
-    }
-    return Response.json({ dismissed: items.length, titles: items.map((i) => i.title) });
-  }
   const r = await prisma.item.updateMany({ where: { status: "inbox", source }, data: { status: "dismissed" } });
   if (r.count) revalidatePath("/", "layout");
   return Response.json({ dismissed: r.count });
