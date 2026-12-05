@@ -13,6 +13,9 @@ import { MEETING_DEADLINE_AREAS, meetingDateFromNotes, meetingWeekDeadline } fro
 
 export const dynamic = "force-dynamic";
 
+/** Meetings in this area are never imported. */
+const SKIP_AREA = "origin-social";
+
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Body = z.object({
   meetings: z
@@ -93,6 +96,11 @@ export async function POST(req: Request) {
   let created = 0;
   let skipped = 0;
   for (const m of parsed.data.meetings) {
+    // Origin Social meeting to-dos go to Neil's product log, not Becoming (Neil, 2026-12-04).
+    if (m.area === SKIP_AREA) {
+      skipped += m.items.length;
+      continue;
+    }
     const area = areas.find((a) => a.slug === m.area) ?? fallback;
     for (const it of m.items) {
       const sourceRef = `granola:${m.id}:${slugify(it.title)}`;
