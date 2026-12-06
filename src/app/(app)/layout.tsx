@@ -1,4 +1,6 @@
 import { Nav } from "@/components/Nav";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { TZ, todayStr } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { runMaintenance } from "@/lib/planner";
 import { devBypass } from "@/auth";
@@ -11,6 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const triageCount = await prisma.item.count({ where: { status: "inbox" } });
   return (
     <div className="min-h-screen">
+      <AutoRefresh day={todayStr()} tz={TZ} />
       <header className="relative border-b border-line">
         <Nav triageCount={triageCount} />
         <div className="absolute top-1/2 right-5 hidden -translate-y-1/2 text-xs text-muted md:block">
